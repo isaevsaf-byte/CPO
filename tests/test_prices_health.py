@@ -128,7 +128,7 @@ def watch_one(harvester, monkeypatch, name, ticker, exposure="High", location="U
     """Reduce the watchlist to one listed supplier with no country floor."""
     monkeypatch.setattr(harvester, "WATCHLIST_DATA", [{"name": name, "category": "Test"}])
     monkeypatch.setattr(harvester, "SUPPLIER_PROFILES", {
-        name: {"bat_exposure": exposure, "segment": "Combustibles", "location": location,
+        name: {"exposure_tier": exposure, "segment": "Packaging and materials", "location": location,
                "stock_ticker": ticker, "url": None},
     })
     monkeypatch.setattr(harvester, "GEOPOLITICAL_RISK_MAP", {})
@@ -144,7 +144,6 @@ def stub_reading(harvester, monkeypatch, **reading):
 def change_log_state(suppliers, change_log=()):
     return {
         "suppliers": {"suppliers": suppliers},
-        "peer_group": [],
         "macro_economy": {},
         "overall_rag": {"score": "GREEN", "pillar_scores": {}},
         "change_log": list(change_log),
@@ -154,7 +153,7 @@ def change_log_state(suppliers, change_log=()):
 def diff(harvester, before_rows, after_rows, change_log=()):
     return harvester.compute_changes(
         change_log_state(before_rows, change_log), {"suppliers": after_rows},
-        [], {}, {}, {"score": "GREEN", "driven_by": []}, "2026-09-21T02:05:00+00:00",
+        {}, {}, {"score": "GREEN", "driven_by": []}, "2026-09-21T02:05:00+00:00",
     )
 
 
@@ -250,12 +249,12 @@ def test_a_counted_source_reads_as_a_sentence(harvester):
         registry.count("yfinance_prices", "listed suppliers", "ok")
     registry.count("yfinance_prices", "listed suppliers", "failed", "SAP.JO (no closes returned)")
     for _ in range(4):
-        registry.count("yfinance_prices", "peers", "ok")
+        registry.count("yfinance_prices", "markets", "ok")
 
     entry = registry.snapshot()["yfinance_prices"]
 
     assert entry["status"] == "failed"
-    assert entry["detail"] == "prices for 11/12 listed suppliers, 4/4 peers; SAP.JO (no closes returned)"
+    assert entry["detail"] == "prices for 11/12 listed suppliers, 4/4 markets; SAP.JO (no closes returned)"
     assert entry["checked_at"]
 
 
@@ -269,7 +268,7 @@ def test_the_snapshot_names_every_source(harvester):
     assert all(set(entry) == {"status", "detail", "checked_at"} for entry in snapshot.values())
     assert snapshot["cisa"]["status"] == "ok"
     # A source nothing asked this cycle has nothing on the board either.
-    assert snapshot["sec"] == {"status": "empty", "detail": "not checked this cycle", "checked_at": None}
+    assert snapshot["gdelt"] == {"status": "empty", "detail": "not checked this cycle", "checked_at": None}
 
 
 def test_repeated_failures_are_summarised(harvester):
@@ -306,15 +305,17 @@ def test_a_pillar_is_degraded_only_by_its_own_sources(harvester):
 
 
 def test_pillar_rollups_report_their_derived_status(harvester, monkeypatch, health):
-    peers = [{"name": "Philip Morris Int.", "risk_level": "LOW", "sec_red_signals": 0, "sec_amber_signals": 0}]
-    for _ in range(4):
-        health.count("yfinance_prices", "peers", "ok")
-        health.count("yfinance_news", "peers", "ok")
-    health.count("sec", "US-listed peers", "ok")
-    assert harvester.fetch_peers_overview(peers)["status"] == "success"
+    watch_one(harvester, monkeypatch, "GPI", "GPK")
+    stub_reading(harvester, monkeypatch, daily_change_pct=0.1, current_price=20.0, daily_sigma_pct=1.5)
+    for source, scope in harvester.PILLAR_SOURCES["suppliers"]:
+        if scope:
+            health.count(source, scope, "ok")
+        else:
+            health.record(source, "ok", "answered")
+    assert harvester.process_suppliers({"recent_vulnerabilities": []})["status"] == "success"
 
-    health.count("sec", "US-listed peers", "failed", "Philip Morris Int. (HTTP 503)")
-    assert harvester.fetch_peers_overview(peers)["status"] == "degraded"
+    health.record("cpsc", "failed", "HTTP 503")
+    assert harvester.process_suppliers({"recent_vulnerabilities": []})["status"] == "degraded"
 
 
 def test_any_failed_source_exits_2(harvester):
@@ -387,10 +388,10 @@ def test_a_failed_news_fetch_is_recorded(harvester, monkeypatch, health):
         news_error=requests.HTTPError("429", response=type("R", (), {"status_code": 429})()),
     )))
 
-    harvester.fetch_price_reading("GPK", scope="peers")
+    harvester.fetch_price_reading("GPK", scope="listed suppliers")
 
     assert health.status("yfinance_prices") == "ok"
-    assert health.status("yfinance_news", "peers") == "failed"
+    assert health.status("yfinance_news", "listed suppliers") == "failed"
     assert "GPK (HTTP 429)" in health.detail("yfinance_news")
 
 
@@ -436,7 +437,7 @@ def test_ticker_news_that_answers_is_used_without_a_search(harvester, monkeypatc
     search = FakeSearch({"GPK": ["a search result"]})
     monkeypatch.setattr(harvester, "yf", FakeYF(FakeTicker(rows=TWO_CLOSES, headlines=["GPK cuts guidance"]), search))
 
-    reading = harvester.fetch_price_reading("GPK", scope="peers", news_names=["Graphic Packaging"])
+    reading = harvester.fetch_price_reading("GPK", scope="listed suppliers", news_names=["Graphic Packaging"])
 
     assert reading["headlines"] == ["GPK cuts guidance"]
     assert search.queries == []
@@ -476,19 +477,18 @@ def test_markets_read_no_news_at_all(harvester, monkeypatch, health):
     assert search.queries == []
 
 
-def test_a_failed_peer_reading_no_longer_resets_the_breaker(harvester, monkeypatch, health):
-    """The peer loop recorded a breaker success after every reading, failed or
-    not, so an outage could never open the breaker from there."""
+def test_a_failed_supplier_reading_counts_against_the_breaker(harvester, monkeypatch, health):
+    """A loop that recorded a breaker success after every reading, failed or
+    not, could never open the breaker during an outage. The supplier loop
+    leaves the count to the reading itself."""
     monkeypatch.setattr(harvester, "yf", FakeYF(FakeTicker(history_error=requests.ConnectionError("down"))))
-    monkeypatch.setattr(harvester, "fetch_sec_filings_for_peer", lambda name: {
-        "status": "skipped", "reason": "Not US-listed", "filings": [], "red_signals": 0, "amber_signals": 0,
-    })
+    watch_one(harvester, monkeypatch, "GPI", "GPK")
 
-    peers = harvester.fetch_peer_group()
+    row = harvester.process_suppliers({"recent_vulnerabilities": []})["suppliers"][0]
 
-    assert harvester.yfinance_circuit_breaker.failure_count == len(harvester.PEERS_CONFIG)
-    assert all(p["current_price"] is None and p["price_as_of"] is None for p in peers)
-    assert health.detail("yfinance_prices").startswith(f"prices for 0/{len(peers)} peers")
+    assert harvester.yfinance_circuit_breaker.failure_count == 1
+    assert row["current_price"] is None and row["price_as_of"] is None
+    assert health.detail("yfinance_prices").startswith("prices for 0/1 listed suppliers")
     assert not harvester.harvest_stats.successes
 
 
@@ -628,7 +628,7 @@ def test_a_lagging_monday_fall_does_not_flip_the_supplier(harvester, monkeypatch
     watch_one(harvester, monkeypatch, "Infineon", "IFX.DE", location="Germany")
     stub_reading(harvester, monkeypatch, **INFINEON_LAGGING_MONDAY)
     tuesday_row = dict(INFINEON_TUESDAY, name="Infineon", risk_level="LOW",
-                       price_move_only=False, price_severity="quiet", bat_exposure="High")
+                       price_move_only=False, price_severity="quiet", exposure_tier="High")
 
     result = harvester.process_suppliers({"recent_vulnerabilities": []},
                                          previous_suppliers=[tuesday_row])
@@ -661,7 +661,7 @@ def test_a_friday_fall_holds_over_the_weekend_but_is_not_new(harvester, monkeypa
     watch_one(harvester, monkeypatch, "GPI", "GPK")
     stub_reading(harvester, monkeypatch, **GPI_FRIDAY)
     friday_row = dict(GPI_FRIDAY, name="GPI", risk_level="HIGH", price_move_only=True,
-                      price_severity="notable", bat_exposure="High")
+                      price_severity="notable", exposure_tier="High")
     logged_friday = {"at": "2026-09-18T20:06:40+00:00", "kind": "price_move", "entity": "GPI",
                      "price_as_of": "2026-09-18",
                      "headline": "GPI -5.5% on Fri 18 Sep (2.1× its normal daily range), no corroborating signal"}
@@ -694,8 +694,8 @@ def test_a_lagging_market_reading_keeps_the_shown_session(harvester, monkeypatch
 def test_a_move_is_logged_once_per_session_however_long_it_is_served(harvester):
     """The 24-hour window let GPI's Friday fall through at 20:06 UTC Friday,
     02:04 Sunday and 02:05 Monday."""
-    before = [dict(GPI_FRIDAY, name="GPI", risk_level="LOW", price_move_only=False, bat_exposure="High")]
-    after = [dict(GPI_FRIDAY, name="GPI", risk_level="HIGH", price_move_only=True, bat_exposure="High")]
+    before = [dict(GPI_FRIDAY, name="GPI", risk_level="LOW", price_move_only=False, exposure_tier="High")]
+    after = [dict(GPI_FRIDAY, name="GPI", risk_level="HIGH", price_move_only=True, exposure_tier="High")]
     three_days_ago = (datetime.now(timezone.utc) - timedelta(days=3)).isoformat()
     logged = {"at": three_days_ago, "kind": "price_move", "entity": "GPI", "price_as_of": "2026-09-18"}
 
@@ -703,9 +703,9 @@ def test_a_move_is_logged_once_per_session_however_long_it_is_served(harvester):
 
 
 def test_a_new_session_is_logged_and_dated(harvester):
-    before = [dict(GPI_FRIDAY, name="GPI", risk_level="LOW", price_move_only=False, bat_exposure="High")]
+    before = [dict(GPI_FRIDAY, name="GPI", risk_level="LOW", price_move_only=False, exposure_tier="High")]
     thursday = dict(GPI_FRIDAY, daily_change_pct=-4.35, price_as_of="2026-09-24")
-    after = [dict(thursday, name="GPI", risk_level="HIGH", price_move_only=True, bat_exposure="High")]
+    after = [dict(thursday, name="GPI", risk_level="HIGH", price_move_only=True, exposure_tier="High")]
     logged_friday = {"at": "2026-09-18T20:06:40+00:00", "kind": "price_move", "entity": "GPI",
                      "price_as_of": "2026-09-18"}
 
@@ -719,8 +719,8 @@ def test_a_new_session_is_logged_and_dated(harvester):
 def test_an_entry_written_before_sessions_still_blocks_for_a_day(harvester):
     """The first harvest after this change must not re-log a move the feed
     reported hours earlier under the old rule."""
-    before = [dict(GPI_FRIDAY, name="GPI", risk_level="HIGH", price_move_only=True, bat_exposure="High")]
-    after = [dict(GPI_FRIDAY, name="GPI", risk_level="HIGH", price_move_only=True, bat_exposure="High")]
+    before = [dict(GPI_FRIDAY, name="GPI", risk_level="HIGH", price_move_only=True, exposure_tier="High")]
+    after = [dict(GPI_FRIDAY, name="GPI", risk_level="HIGH", price_move_only=True, exposure_tier="High")]
     six_hours_ago = (datetime.now(timezone.utc) - timedelta(hours=6)).isoformat()
     legacy = {"at": six_hours_ago, "kind": "price_move", "entity": "GPI"}
 

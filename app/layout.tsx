@@ -18,7 +18,7 @@ export const metadata: Metadata = {
     siteName: 'Supply Chain Watchtower',
     title: 'Supply Chain Watchtower — demo risk board',
     description:
-      'What changed, where the supply base is thin, what a disruption would cost and what to do about it, for a 24-supplier watchlist.',
+      'What changed, where the supply base is thin, what a disruption would cost and what to do about it, for a sample supplier watchlist.',
   },
   twitter: {
     card: 'summary_large_image',

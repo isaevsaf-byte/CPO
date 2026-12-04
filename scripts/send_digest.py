@@ -43,7 +43,7 @@ DASHBOARD_URL = os.getenv("DASHBOARD_URL", "")
 # deliberately does not: it is real and it is in the daily brief, but by design
 # it does not move the RAG colour, and paging a CPO about an unexplained 3%
 # dip is how alerting stops being read.
-ALERT_KINDS = {"supplier_risk", "supplier_signal", "peer_risk", "overall_rag"}
+ALERT_KINDS = {"supplier_risk", "supplier_signal", "overall_rag"}
 ALERT_LEVELS = ("CRITICAL", "HIGH", "RED")
 # A sanctions match is a legal blocker rather than a graded risk, so it pages
 # even when the supplier was already elevated for another reason and its level

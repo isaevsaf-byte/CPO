@@ -9,7 +9,7 @@ data/events_archive.json, which the /track-record page reads.
 Two ways in:
 
   Backfill, once or whenever the archive needs rebuilding. Walks every
-  committed snapshot since the scoring rework and collects each change_log
+  committed snapshot since the watchlist rework and collects each change_log
   entry once:
 
       python scripts/backfill_archive.py
@@ -31,7 +31,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import re
 import subprocess
 import sys
 import tempfile
@@ -52,16 +51,12 @@ ARCHIVE_SINCE = "2026-09-02"
 ENTRY_FIELDS = ("at", "kind", "entity", "direction", "headline", "detail", "href")
 REQUIRED_FIELDS = ("at", "kind", "entity", "headline")
 
-# The board is a demonstration and never names the buyer. Older harvests wrote
-# the buyer's name into a few detail strings ("... exposure: High"); those are
-# rewritten into the board's own wording on the way into the archive. Order
-# matters: the specific phrasings go before the bare name.
-BUYER_PHRASES = (
-    (re.compile(r"\bBAT exposure\b"), "Exposure tier"),
-    (re.compile(r"\bexposure to BAT\b"), "exposure to the company"),
-    (re.compile(r"\bBAT's\b"), "the company's"),
-    (re.compile(r"\bBAT\b"), "the company"),
-)
+# The sample watchlist was reworked on 5 December 2026: some suppliers left it
+# and one pillar was dropped. Snapshots committed before then log changes for
+# entities the board no longer carries, so a backfill reads history from this
+# date only. Entries already in the archive from before it are kept as they
+# are (the archive's own `since` does not move).
+BACKFILL_FROM = "2026-12-05"
 
 
 def _log(message: str) -> None:
@@ -85,18 +80,12 @@ def parse_at(raw: object) -> datetime | None:
     return stamp.astimezone(timezone.utc)
 
 
-def scrub_buyer(text: str) -> str:
-    for pattern, replacement in BUYER_PHRASES:
-        text = pattern.sub(replacement, text)
-    return text
-
-
 def clean_entry(raw: object) -> dict | None:
     """One archive entry in canonical form, or None if it cannot be used.
 
-    Keeps exactly the seven fields the page reads, normalises the timestamp to
-    ISO 8601 UTC with an explicit offset (so the same entry always produces the
-    same dedupe key), and rewrites any mention of the buyer's name.
+    Keeps exactly the seven fields the page reads and normalises the timestamp
+    to ISO 8601 UTC with an explicit offset (so the same entry always produces
+    the same dedupe key).
     """
     if not isinstance(raw, dict):
         return None
@@ -114,8 +103,8 @@ def clean_entry(raw: object) -> dict | None:
         "kind": raw["kind"],
         "entity": raw["entity"],
         "direction": direction if direction in ("up", "down", "info") else "info",
-        "headline": scrub_buyer(raw["headline"]),
-        "detail": scrub_buyer(detail) if isinstance(detail, str) else "",
+        "headline": raw["headline"],
+        "detail": detail if isinstance(detail, str) else "",
         "href": href if isinstance(href, str) and href else None,
     }
 
@@ -253,11 +242,14 @@ def collect_history_entries(repo: Path = REPO_ROOT, since: str = ARCHIVE_SINCE) 
 
 def backfill(archive_path: Path = DEFAULT_ARCHIVE, repo: Path = REPO_ROOT,
              since: str = ARCHIVE_SINCE, dry_run: bool = False) -> int:
-    entries, commits = collect_history_entries(repo, since)
+    # History is read from the watchlist rework onwards (see BACKFILL_FROM);
+    # the archive itself still starts at `since`.
+    read_from = max(since, BACKFILL_FROM)
+    entries, commits = collect_history_entries(repo, read_from)
     added = update_archive(archive_path, entries, since=since, dry_run=dry_run)
     unique = len(merge_entries([], entries, since))
     verb = "would add" if dry_run else "added"
-    _log(f"Read {commits} snapshot commits since {since}: {len(entries)} change_log entries, "
+    _log(f"Read {commits} snapshot commits since {read_from}: {len(entries)} change_log entries, "
          f"{unique} unique. {verb.capitalize()} {added} to {archive_path}.")
     return added
 

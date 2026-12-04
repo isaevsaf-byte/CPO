@@ -12,7 +12,7 @@ Three free, keyless sources, fetched in parallel:
   forced labour and are stopped at the US border. HTML tables only.
 - Federal Register API: rules and notices from the last 30 days on saved
   topics that move supplier risk before any list does (Entity List changes,
-  Section 301/232 tariffs, UFLPA notices, FDA rules on e-cigarettes, and
+  Section 301/232 tariffs, UFLPA notices, CPSC battery safety rules, and
   anti-dumping cases on the watchlist's materials).
 
 Entry point: screen_suppliers(suppliers, name_terms, now=None). It never
@@ -113,7 +113,7 @@ UFLPA_SECTIONS = {
 # action is aimed at one economy, so it affects the categories sourced from
 # that country, and a Section 232 action is aimed at one material.
 # ---------------------------------------------------------------------------
-_PAPER_CATEGORIES = ("Printing Substrates", "Printed Packaging", "Fine Papers", "Filter Materials")
+_PAPER_CATEGORIES = ("Printing Substrates", "Printed Packaging")
 
 FR_TOPICS = (
     {
@@ -163,32 +163,27 @@ FR_TOPICS = (
         "categories": ("Batteries", "EMS", "EE Component"),
     },
     {
-        "topic": "fda_ends",
-        "agencies": ("food-and-drug-administration",),
-        "term": ('"electronic nicotine delivery" | "e-cigarette" | "e-cigarettes" | '
-                 '"tobacco product" | "tobacco products" | nicotine'),
-        # The same search also returns FDA's international drug-scheduling
-        # notices, which mention nicotine in passing.
-        "title_any": ("electronic nicotine delivery", "ends", "e cigarette", "e cigarettes",
-                      "vape", "vapes", "vaping", "nicotine", "tobacco product", "tobacco products"),
-        "categories": ("EMS", "Batteries", "Nicotine", "Modern/Traditional Oral Fleece"),
+        "topic": "cpsc_battery_safety",
+        "agencies": ("consumer-product-safety-commission",),
+        "term": '"lithium-ion" | "lithium ion" | "button cell" | "coin batteries"',
+        # The same search also returns the Commission's regulatory agenda,
+        # which lists every open rule in passing.
+        "title_any": ("lithium ion", "battery", "batteries"),
+        "categories": ("Batteries", "EMS"),
     },
     {
         "topic": "adcvd",
         "agencies": ("international-trade-administration", "international-trade-commission"),
-        "term": ('"cellulose acetate" | "acetate tow" | "acetate flake" | "dissolving pulp" | '
-                 '"cigarette paper" | "tipping paper" | "lithium-ion" | "lithium ion" | '
+        "term": ('"cellulose acetate" | "acetate flake" | "dissolving pulp" | '
+                 '"lithium-ion" | "lithium ion" | '
                  '"lithium hexafluorophosphate" | "anode material" | "anode materials" | '
                  'paperboard | cartonboard | "folding carton" | "folding cartons"'),
         "title_categories": {
-            "cellulose acetate": ("Filter Materials",),
-            "acetate tow": ("Filter Materials",),
-            "acetate flake": ("Filter Materials",),
-            "dissolving pulp": ("Filter Materials",),
-            "cigarette paper": ("Fine Papers",),
-            "tipping paper": ("Fine Papers",),
+            "cellulose acetate": ("Specialty Chemicals",),
+            "acetate flake": ("Specialty Chemicals",),
+            "dissolving pulp": ("Specialty Chemicals",),
             "lithium ion": ("Batteries",),
-            # The electrolyte salt in lithium-ion cells; the ITC opened AD/CVD
+            # The electrolyte salt in lithium-ion cells; the USITC opened AD/CVD
             # investigations on it from China in March 2026.
             "lithium hexafluorophosphate": ("Batteries",),
             # Graphite anode material; Commerce issued final AD/CVD
@@ -208,7 +203,7 @@ FR_TOPIC_LABELS = {
     "section_301": "Section 301 tariff action",
     "section_232": "Section 232 tariff action",
     "uflpa": "UFLPA forced-labour notice",
-    "fda_ends": "FDA tobacco and e-cigarette rules",
+    "cpsc_battery_safety": "CPSC battery safety rule",
     "adcvd": "Anti-dumping / countervailing duty case",
 }
 
@@ -216,8 +211,9 @@ FR_FIELDS = ("title", "publication_date", "html_url", "agencies", "type", "docum
 
 # Paperwork-burden notices share the vocabulary of every topic. BIS's
 # "Agency Information Collection Activities; ... Entity List ..." (2026-05-21)
-# and FDA's "... Potential Tobacco Product Violations Reporting Form"
-# (2026-08-31) both passed the title checks and neither changes anything.
+# and CPSC's "... Extension of Collection; Safety Standard for Button Cell or
+# Coin Batteries ..." (2026-10-05) both pass the title checks and neither
+# changes anything.
 FR_NOISE_PREFIXES = ("agency information collection activities",)
 
 # How a watchlist country is named in a Section 301 title, beyond its own
@@ -298,8 +294,8 @@ def expand_name_terms(name_terms: dict, parents: dict | None = None) -> dict:
     """name_terms plus each supplier's own legal names from supplier_parents.json.
 
     Parents are not added: this is for sources where a hit must be the
-    supplier itself, such as ransomware leak sites. It is how CNT, whose
-    watchlist name is too short to match safely, gets "CONTRAF NICOTEX".
+    supplier itself, such as ransomware leak sites. It is how IP Sun, whose
+    watchlist name is a short trading name, gets "INTERNATIONAL PAPER SUN".
     """
     if parents is None:
         try:

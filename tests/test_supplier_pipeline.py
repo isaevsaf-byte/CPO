@@ -17,8 +17,8 @@ def one_supplier(harvester, monkeypatch):
                         [{"name": "Infineon", "category": "EE Component"}])
     monkeypatch.setattr(harvester, "SUPPLIER_PROFILES", {
         "Infineon": {
-            "bat_exposure": "High",
-            "segment": "Next-generation products",
+            "exposure_tier": "High",
+            "segment": "Electronics and devices",
             "location": "Germany",
             "stock_ticker": "IFX.DE",
             "url": None,
@@ -180,3 +180,48 @@ def test_a_real_signal_keeps_its_level_under_a_floor(one_supplier, monkeypatch):
 
     assert row["risk_level"] == "CRITICAL"
     assert row["event_risk_level"] == "CRITICAL"
+
+
+# ---------------------------------------------------------------------------
+# The committed data files describe the watchlist as it is today
+# ---------------------------------------------------------------------------
+# The harvester diffs every run against the committed snapshot, and the archive
+# keeps what the snapshot forgets. A row or an entry about a company that is no
+# longer on the list would come back on the board as a "removed" event, or sit
+# on /track-record indefinitely.
+
+import json
+from pathlib import Path
+
+DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+SUPPLIER_KINDS = {"supplier_risk", "supplier_signal", "supplier_added", "price_move"}
+PILLARS = {"macro", "suppliers", "world"}
+
+
+def _watchlist_names():
+    return {s["name"] for s in json.loads((DATA_DIR / "suppliers.json").read_text())["suppliers"]}
+
+
+@pytest.mark.parametrize("filename", ["intel_snapshot.json", "intel_snapshot.backup.json", "events_archive.json"])
+def test_committed_data_names_only_suppliers_on_the_watchlist(filename):
+    data = json.loads((DATA_DIR / filename).read_text())
+    names = _watchlist_names()
+    rows = (data.get("suppliers") or {}).get("suppliers", [])
+    assert {row["name"] for row in rows} <= names
+    log = data.get("change_log") or data.get("entries") or []
+    strangers = {e["entity"] for e in log if e.get("kind") in SUPPLIER_KINDS} - names
+    assert strangers == set()
+    for block in ("screening", "asia_filings", "ransom_claims"):
+        for key in ("hits", "filings", "listings"):
+            keyed = (data.get(block) or {}).get(key)
+            if isinstance(keyed, dict):
+                assert set(keyed) <= names, f"{block}.{key}"
+
+
+@pytest.mark.parametrize("filename", ["intel_snapshot.json", "intel_snapshot.backup.json"])
+def test_committed_snapshots_carry_only_the_pillars_the_harvester_scores(filename):
+    snapshot = json.loads((DATA_DIR / filename).read_text())
+    assert set(snapshot["overall_rag"].get("pillar_scores") or {}) <= PILLARS
+    assert set((snapshot.get("health") or {}).get("pillars") or {}) <= PILLARS
+    for point in snapshot.get("rag_history") or []:
+        assert set(point) - {"timestamp", "overall"} <= PILLARS

@@ -115,7 +115,7 @@ export default function ActionCard({
 
       <dl className="mb-4 text-sm">
         <dt className="text-xs font-semibold uppercase tracking-wide text-gray-500">Why it matters</dt>
-        <dd className="text-gray-900">{supplier.bat_exposure} tier · {supplier.category}</dd>
+        <dd className="text-gray-900">{supplier.exposure_tier} tier · {supplier.category}</dd>
       </dl>
 
       {kinds.map((kind) => (

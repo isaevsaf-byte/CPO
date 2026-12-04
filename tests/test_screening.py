@@ -23,17 +23,14 @@ SUPPLIERS = [
     {"name": "AMCOR", "category": "Printed Packaging", "location": "Switzerland"},
     {"name": "GPI", "category": "Printed Packaging", "location": "USA"},
     {"name": "IP Sun", "category": "Printing Substrates", "location": "China"},
-    {"name": "Cerdia", "category": "Filter Materials", "location": "Germany"},
-    {"name": "CNT", "category": "Nicotine", "location": "Switzerland"},
-    {"name": "ITC", "category": "Nicotine", "location": "India"},
-    {"name": "Porton", "category": "Nicotine", "location": "China"},
-    {"name": "Tenowo", "category": "Modern/Traditional Oral Fleece", "location": "Germany"},
+    {"name": "Porton", "category": "Fine Chemicals", "location": "China"},
+    {"name": "Tenowo", "category": "Nonwovens", "location": "Germany"},
+    {"name": "Weener", "category": "Mechanical", "location": "Germany"},
     {"name": "Huizhou BYD Electronic", "category": "EMS", "location": "China"},
-    {"name": "Smoore", "category": "EMS", "location": "China"},
     {"name": "EVE Energy", "category": "Batteries", "location": "China"},
     {"name": "Infineon", "category": "EE Component", "location": "Germany"},
     {"name": "Jabil", "category": "Mechanical", "location": "USA"},
-    {"name": "Fuji", "category": "Capsules", "location": "Japan"},
+    {"name": "Fuji", "category": "Softgel Capsules", "location": "Japan"},
 ]
 
 # What update_intel.supplier_search_terms returns for these suppliers.
@@ -41,13 +38,11 @@ NAME_TERMS = {
     "AMCOR": ["AMCOR", "AMCR"],
     "GPI": ["GRAPHIC PACKAGING", "GRAPHIC PACKAGING INTERNATIONAL"],
     "IP Sun": ["IP SUN"],
-    "Cerdia": ["CERDIA"],
-    "CNT": ["CNT"],
-    "ITC": ["ITC LIMITED", "ITC LTD"],
+    "MPC": ["MPC"],
     "Porton": ["PORTON"],
     "Tenowo": ["TENOWO"],
+    "Weener": ["WEENER", "WEENER PLASTICS"],
     "Huizhou BYD Electronic": ["HUIZHOU BYD ELECTRONIC", "BYD ELECTRONIC", "HUIZHOU BYD"],
-    "Smoore": ["SMOORE", "SMOORE INTERNATIONAL"],
     "EVE Energy": ["EVE ENERGY"],
     "Infineon": ["INFINEON", "INFINEON TECHNOLOGIES"],
     "Jabil": ["JABIL", "JABIL INC"],
@@ -62,7 +57,8 @@ PARENTS = {
             {"name": "BYD Company Limited", "match_terms": ["BYD COMPANY", "BYD CO"]},
         ],
     },
-    "CNT": {"match_terms": ["CONTRAF NICOTEX TOBACCO", "CONTRAF NICOTEX"], "parents": []},
+    # Made up: a supplier whose watchlist name is too short to screen on its own.
+    "MPC": {"match_terms": ["MARLOW PAPER CONVERTERS", "MARLOW PAPER"], "parents": []},
 }
 
 CSL_COLUMNS = [
@@ -90,9 +86,8 @@ CSL_ROWS = [
      "addresses": "3111 Ma. Bautista Street, Punta, Santa Ana, Manila, PH",
      "alt_names": "DELLOSA Y CAIN, Redendo; DELLOSA, Redendo Cain Jabil; AKMAL, Hakid",
      "source_list_url": "https://sanctionslist.ofac.treas.gov/Home/SdnList"},
-    {"source": SDN, "type": "Aircraft", "programs": "IRAN", "name": "EP-ITC"},
-    {"source": SDN, "type": "Entity", "programs": "RUSSIA-EO14024", "name": "ITC CONSULTANTS CYPRUS LIMITED",
-     "addresses": "Christodoylou Chatzipaylou 221 Helios Court, Floor No. 1, Limassol, 3036, CY"},
+    # Made up: an aircraft registration that happens to end in a supplier's short name.
+    {"source": SDN, "type": "Aircraft", "programs": "IRAN", "name": "EP-GPI"},
     {"source": SDN, "type": "Entity", "programs": "RUSSIA-EO14024",
      "name": "A.M. PROKHOROV GENERAL PHYSICS INSTITUTE RUSSIAN ACADEMY OF SCIENCES",
      "addresses": "d. 38, ul. Vavilova, Moscow, 119991, RU",
@@ -162,27 +157,27 @@ def test_whole_word_matching_after_folding_punctuation(screening):
     assert nm.first_match(nm.normalize("SPORTON International Inc."), ["PORTON"]) is None
     assert nm.first_match(nm.normalize("PESA Bydgoszcz"), ["BYD ELECTRONIC", "HUIZHOU BYD"]) is None
     # A trailing bracket no longer defeats the match.
-    assert nm.usable_terms(["SWM (MATIV)"]) == ["SWM MATIV"]
+    assert nm.usable_terms(["AMCOR (AMCR)"]) == ["AMCOR AMCR"]
 
 
 def test_short_terms_are_never_screened_alone(screening):
     nm = screening.name_matching
-    assert nm.usable_terms(["ITC LIMITED", "ITC LTD", "ITC"]) == ["ITC LIMITED", "ITC LTD"]
-    assert nm.usable_terms(["CNT"]) == []
+    assert nm.usable_terms(["EVE ENERGY", "EVE CO", "EVE"]) == ["EVE ENERGY", "EVE CO"]
+    assert nm.usable_terms(["GPI"]) == []
     assert nm.usable_terms(["FUJI"]) == []
     assert nm.usable_terms(["AMCOR", "AMCR"]) == ["AMCOR"]
 
 
 def test_covering_terms_drop_searches_a_shorter_term_already_covers(screening):
     nm = screening.name_matching
-    assert nm.covering_terms(["SWM MATIV", "MATIV", "SCHWEITZER MAUDUIT"]) == ["MATIV", "SCHWEITZER MAUDUIT"]
+    assert nm.covering_terms(["SAPPI LIMITED", "SAPPI", "SOUTH AFRICAN PULP"]) == ["SAPPI", "SOUTH AFRICAN PULP"]
     assert set(nm.covering_terms(["HUIZHOU BYD ELECTRONIC", "BYD ELECTRONIC", "HUIZHOU BYD"])) == {
         "BYD ELECTRONIC", "HUIZHOU BYD"}
 
 
 def test_legal_names_rescue_a_supplier_whose_watchlist_name_is_too_short(screening):
     terms = screening.build_screening_terms(NAME_TERMS, PARENTS)
-    assert terms["CNT"] == [("CONTRAF NICOTEX TOBACCO", "name", None), ("CONTRAF NICOTEX", "name", None)]
+    assert terms["MPC"] == [("MARLOW PAPER CONVERTERS", "name", None), ("MARLOW PAPER", "name", None)]
     assert terms["Fuji"] == []
     assert ("BYD CO", "parent", "BYD Company Limited") in terms["Huizhou BYD Electronic"]
     # BYD ELECTRONIC is already the supplier's own alias, so it stays a name match.
@@ -190,8 +185,8 @@ def test_legal_names_rescue_a_supplier_whose_watchlist_name_is_too_short(screeni
 
 
 def test_expand_name_terms_adds_legal_names_but_not_parents(screening):
-    expanded = screening.expand_name_terms({"CNT": ["CNT"], "Huizhou BYD Electronic": ["BYD ELECTRONIC"]}, PARENTS)
-    assert expanded["CNT"] == ["CNT", "CONTRAF NICOTEX TOBACCO", "CONTRAF NICOTEX"]
+    expanded = screening.expand_name_terms({"MPC": ["MPC"], "Huizhou BYD Electronic": ["BYD ELECTRONIC"]}, PARENTS)
+    assert expanded["MPC"] == ["MPC", "MARLOW PAPER CONVERTERS", "MARLOW PAPER"]
     assert "BYD CO" not in expanded["Huizhou BYD Electronic"]
 
 
@@ -200,23 +195,22 @@ def test_expand_name_terms_adds_legal_names_but_not_parents(screening):
 # ---------------------------------------------------------------------------
 def test_people_vessels_and_aircraft_are_not_compared_with_suppliers(screening):
     entries, total = screening.parse_csl(csl_csv(*CSL_ROWS))
-    assert total == 5
+    assert total == 4
     assert [e["entity"] for e in entries] == [
-        "ITC CONSULTANTS CYPRUS LIMITED",
         "A.M. PROKHOROV GENERAL PHYSICS INSTITUTE RUSSIAN ACADEMY OF SCIENCES",
         "China Aerospace Science and Technology Corporation (CASC) 1st Academy 702 Research Institute",
     ]
     hits = screening.match_entries(entries, screening.build_screening_terms(NAME_TERMS, PARENTS))
-    # Jabil was an SDN individual's alias; ITC and GPI are short-name collisions.
+    # Jabil was an SDN individual's alias; GPI is a short-name collision.
     assert hits == {}
 
 
 def test_bare_short_names_would_have_matched(screening):
-    """Why the guard exists: without it, ITC and GPI match unrelated entities."""
+    """Why the guard exists: without it, GPI matches an unrelated institute."""
     entries, _ = screening.parse_csl(csl_csv(*CSL_ROWS))
-    unguarded = {"ITC": [("ITC", "name", None)], "GPI": [("GPI", "name", None)]}
+    unguarded = {"GPI": [("GPI", "name", None)]}
     hits = screening.match_entries(entries, unguarded)
-    assert hits["ITC"][0]["entity"] == "ITC CONSULTANTS CYPRUS LIMITED"
+    assert list(hits) == ["GPI"]
     assert hits["GPI"][0]["entity"].startswith("A.M. PROKHOROV")
 
 
@@ -380,18 +374,19 @@ def test_section_301_follows_the_country_it_targets(screening):
               "Electronic Payment Services")
     result = kept(screening, "section_301", [china, germany, various, brazil])
     assert result == {
-        china: ["Batteries", "EMS", "Nicotine", "Printing Substrates"],
-        germany: ["EE Component", "Filter Materials", "Modern/Traditional Oral Fleece"],
+        china: ["Batteries", "EMS", "Fine Chemicals", "Printing Substrates"],
+        germany: ["EE Component", "Mechanical", "Nonwovens"],
         various: [],
     }
 
 
 def test_korea_means_south_korea_unless_the_title_says_north(screening):
-    # Made-up titles; the watchlist's South Korean supplier is a filter maker.
-    suppliers = [{"name": "Tae Young Filters", "category": "Filter Materials", "location": "South Korea"}]
+    # Made-up titles and a made-up supplier: the list sources nothing from South
+    # Korea today, and the alias has to hold on the day it does.
+    suppliers = [{"name": "Example Cells", "category": "Batteries", "location": "South Korea"}]
     section_301 = topic(screening, "section_301")
     assert screening.notice_categories(
-        section_301, "Korea's Acts, Policies, and Practices Related to Digital Trade", suppliers) == ["Filter Materials"]
+        section_301, "Korea's Acts, Policies, and Practices Related to Digital Trade", suppliers) == ["Batteries"]
     assert screening.notice_categories(
         section_301, "Actions Concerning North Korea's Acts, Policies, and Practices", suppliers) is None
 
@@ -412,17 +407,17 @@ def test_section_232_keeps_only_watchlist_materials(screening):
     }
 
 
-def test_fda_topic_drops_paperwork_and_drug_scheduling(screening):
-    ends = ("Flavored Electronic Nicotine Delivery Systems (ENDS) Premarket Applications-Considerations "
-            "Related to Youth Risk; Draft Guidance for Industry; Availability")
-    result = kept(screening, "fda_ends", [
-        ends,
-        "Agency Information Collection Activities; Submission for Office of Management and Budget Review; "
-        "Comment Request; Potential Tobacco Product Violations Reporting Form",
-        "International Drug Scheduling; Convention on Psychotropic Substances; Single Convention on "
-        "Narcotic Drugs; Scheduling Recommendations",
+def test_battery_safety_topic_drops_paperwork_and_other_products(screening):
+    rule = ("Safety Standard for Lithium-Ion Batteries in Micromobility Products and Electrical Systems "
+            "of Micromobility Products Containing Such Batteries")
+    result = kept(screening, "cpsc_battery_safety", [
+        rule,
+        "Agency Information Collection Activities; Proposed Collection; Comment Request; "
+        "Safety Standard for Button Cell or Coin Batteries",
+        # Matched the search on its body text; the title is about something else.
+        "Safety Standard for Infant Support Cushions",
     ])
-    assert result == {ends: ["Batteries", "EMS", "Modern/Traditional Oral Fleece", "Nicotine"]}
+    assert result == {rule: ["Batteries", "EMS"]}
 
 
 def test_trade_remedy_topic_maps_products_to_categories(screening):

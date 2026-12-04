@@ -20,7 +20,7 @@ def supplier(name="Texas Instruments", **overrides):
         "risk_level": "LOW",
         "category": "EE Component",
         "location": "USA",
-        "bat_exposure": "High",
+        "exposure_tier": "High",
         "last_signal": "✓ Normal operations.",
         "daily_change_pct": None,
         "daily_sigma_pct": 1.0,
@@ -38,7 +38,6 @@ def supplier(name="Texas Instruments", **overrides):
 def previous_state(suppliers, **overrides):
     state = {
         "suppliers": {"suppliers": suppliers},
-        "peer_group": [],
         "macro_economy": {},
         "overall_rag": {"score": "GREEN", "pillar_scores": {}},
         "change_log": [],
@@ -51,7 +50,6 @@ def changes(harvester, before, after, **kwargs):
     return harvester.compute_changes(
         previous_state(before, change_log=kwargs.get("previous_log", [])),
         {"suppliers": after},
-        kwargs.get("peer_group", []),
         kwargs.get("macro_economy", {}),
         kwargs.get("pillar_rag_scores", {}),
         kwargs.get("overall_rag", {"score": "GREEN", "driven_by": []}),
@@ -61,7 +59,7 @@ def changes(harvester, before, after, **kwargs):
 
 def test_first_run_reports_nothing(harvester):
     result = harvester.compute_changes(
-        None, {"suppliers": [supplier()]}, [], {}, {}, {"score": "GREEN"}, NOW
+        None, {"suppliers": [supplier()]}, {}, {}, {"score": "GREEN"}, NOW
     )
     assert result == []
 
@@ -82,7 +80,7 @@ def test_price_driven_move_is_not_reported_as_a_risk_change(harvester):
 
 
 def test_a_price_rise_is_not_reported_as_a_change(harvester):
-    """A supplier's share price going up is not a supply risk, and "ITC +4.3%"
+    """A supplier's share price going up is not a supply risk, and "Sappi +4.3%"
     in a feed headed "what changed" is noise wearing a signal's clothes."""
     before = [supplier(risk_level="LOW")]
     after = [supplier(risk_level="MEDIUM", price_move_only=True,
@@ -91,7 +89,7 @@ def test_a_price_rise_is_not_reported_as_a_change(harvester):
 
 
 def test_one_price_entry_per_supplier_per_day(harvester):
-    """ITC printed three entries in twenty-four hours on the live board —
+    """One supplier printed three entries in twenty-four hours on the live board —
     the same stock breathing, reported as three separate events."""
     from datetime import datetime, timedelta, timezone
     recent = (datetime.now(timezone.utc) - timedelta(hours=6)).isoformat()
@@ -140,8 +138,8 @@ def test_standing_geographic_exposure_is_never_a_change(harvester):
     """Every China supplier is permanently MEDIUM; that is not news."""
     geo = {"detected": True, "level": "MEDIUM", "reason": "US-China trade war",
            "headlines": [], "escalated": True, "baseline_only": True}
-    before = [supplier(name="Smoore", risk_level="MEDIUM", geopolitical_risk=geo)]
-    after = [supplier(name="Smoore", risk_level="MEDIUM", geopolitical_risk=geo)]
+    before = [supplier(name="EVE Energy", risk_level="MEDIUM", geopolitical_risk=geo)]
+    after = [supplier(name="EVE Energy", risk_level="MEDIUM", geopolitical_risk=geo)]
     assert changes(harvester, before, after) == []
 
 
@@ -149,8 +147,8 @@ def test_live_geopolitical_escalation_is_a_change(harvester):
     base = {"detected": True, "level": "MEDIUM", "reason": "trade war",
             "headlines": [], "escalated": True, "baseline_only": True}
     escalated = dict(base, level="HIGH", reason="border clash", baseline_only=False)
-    before = [supplier(name="ITC", risk_level="MEDIUM", geopolitical_risk=base)]
-    after = [supplier(name="ITC", risk_level="HIGH", geopolitical_risk=escalated)]
+    before = [supplier(name="Sappi", risk_level="MEDIUM", geopolitical_risk=base)]
+    after = [supplier(name="Sappi", risk_level="HIGH", geopolitical_risk=escalated)]
     result = changes(harvester, before, after)
     assert [c["kind"] for c in result] == ["supplier_risk"]
     assert "geopolitical escalation" in result[0]["detail"]

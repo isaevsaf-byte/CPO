@@ -93,10 +93,7 @@ export default function TrackRecordPage() {
     archive: archiveData as unknown as EventsArchive,
     snapshotLog: snapshot.change_log,
     snapshotUpdated: snapshot.last_updated,
-    companyNames: [
-      ...(snapshot.suppliers?.suppliers ?? []).map((s) => s.name),
-      ...(snapshot.peer_group ?? []).map((p) => p.name),
-    ],
+    companyNames: (snapshot.suppliers?.suppliers ?? []).map((s) => s.name),
   });
 
   const amber = record.spells.filter((s) => s.level === 'AMBER').length;

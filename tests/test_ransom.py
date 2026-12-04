@@ -18,10 +18,10 @@ NAME_TERMS = {
     "Jabil": ["JABIL", "JABIL INC"],
     "Porton": ["PORTON"],
     "Rosti": ["ROSTI"],
-    "SWM (Mativ)": ["SWM (MATIV)", "MATIV", "SCHWEITZER-MAUDUIT"],
+    "Stora Enso": ["STORA ENSO (OYJ)", "STORA ENSO", "ENSO-GUTZEIT"],
     "Huizhou BYD Electronic": ["HUIZHOU BYD ELECTRONIC", "BYD ELECTRONIC", "HUIZHOU BYD"],
     "Fuji": ["FUJI"],
-    "CNT": ["CNT"],
+    "GPI": ["GPI"],
 }
 
 RECENT = [
@@ -57,9 +57,8 @@ SEARCH = {
     "sappi": [{"post_title": "Sappi", "discovered": "2022-08-18 00:00:00", "group_name": "karakurt"}],
     "rosti": [{"post_title": "Electrostim Medical Services", "discovered": "2023-05-17 00:00:00",
                "group_name": "alphv"}],
-    "mativ": [{"post_title": "Transformative Healthcare", "discovered": "2023-04-26 00:00:00",
-               "group_name": "alphv"}],
-    "schweitzer mauduit": [],
+    "stora enso": [],
+    "enso gutzeit": [],
 }
 # What a search for "BYD" returned.
 BYDGOSZCZ = {"post_title": "PESA Bydgoszcz", "discovered": "2023-04-11 00:00:00", "group_name": "play"}
@@ -111,7 +110,7 @@ def test_a_name_in_the_description_is_not_a_claim(ransom):
 
 
 def test_names_inside_other_words_are_not_claims(ransom):
-    posts = [BYDGOSZCZ, *SEARCH["porton"], *SEARCH["rosti"], *SEARCH["mativ"], SEARCH["amcor"][2]]
+    posts = [BYDGOSZCZ, *SEARCH["porton"], *SEARCH["rosti"], SEARCH["amcor"][2]]
     assert ransom.match_claims(posts, terms(ransom), NOW, lookback_days=3650) == {}
 
 
@@ -146,10 +145,10 @@ def test_fetch_ransom_claims_contract(ransom):
     assert {k: v["status"] for k, v in result["sources"].items()} == {
         "ransomlook_recent": "ok", "ransomlook_search": "ok"}
     assert list(result["hits"]) == ["Jabil"]
-    assert result["unscreened"] == ["CNT", "Fuji"]
+    assert result["unscreened"] == ["Fuji", "GPI"]
     # One search per name, none for a name another search already covers.
     assert sorted(site.queries) == sorted([
-        "amcor", "sappi", "jabil", "porton", "rosti", "mativ", "schweitzer mauduit",
+        "amcor", "sappi", "jabil", "porton", "rosti", "stora enso", "enso gutzeit",
         "byd electronic", "huizhou byd"])
     json.dumps(result)
 

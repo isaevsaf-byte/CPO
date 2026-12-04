@@ -1,8 +1,10 @@
 # Supply Chain Watchtower
 
-**A demonstration build.** The supplier and peer lists are an illustrative sample and the
-exposure tiers are assigned for the demo — they are not any company's own classification.
-Every signal is drawn from public sources. The mechanics, scoring and analysis are real.
+**A demonstration build.** The watchlist is a sample supply chain of a manufacturing
+company: packaging, materials, chemicals, electronics and moulded parts. The suppliers are
+real companies chosen to show the mechanics, and the exposure tiers are assigned for the
+demo — it is not any company's own supplier list or classification. Every signal is drawn
+from public sources. The mechanics, scoring and analysis are real.
 
 A zero-cost, sovereign intelligence engine using the "Flat Data" pattern. This dashboard aggregates intelligence from official government endpoints without requiring any infrastructure or database.
 
@@ -27,7 +29,6 @@ to a fallback rather than failing the harvest, and says so in `source_health`
 | Macro FX | ECB euro reference rates | — |
 | US & EU CPI / policy rates | FRED | `FRED_API_KEY` (shows "not connected" if unset; scrubbed from every log line and recorded error) |
 | Prices, market news | yfinance; Yahoo search when yfinance's news comes back empty (see below) | — |
-| Competitor filings | SEC EDGAR 8-K | — |
 | Supplier & country news | Google News RSS | — |
 | Country news tone | GDELT (experimental, `/geopolitical`) | — |
 
@@ -43,7 +44,7 @@ instead. That is a different measurement, and the page labels it as one.
 
 Each harvest diffs itself against the previous snapshot and appends whatever
 moved to a rolling `change_log` inside the snapshot — risk-level moves, signals
-appearing or clearing, competitor status shifts, macro trend reversals, and
+appearing or clearing, macro trend reversals, and
 outsized unexplained price moves on Critical/High exposure suppliers. The
 dashboard leads with that feed, sliced by the reader's own last-visit time held
 in `localStorage`.
@@ -104,15 +105,15 @@ re-tier a supplier, edit that file:
 
 ```json
 {
-  "name": "Acme Filters",
-  "category": "Filter Materials",
-  "bat_exposure": "High",
+  "name": "Acme Mouldings",
+  "category": "Mechanical",
+  "exposure_tier": "High",
   "location": "Japan",
   "stock_ticker": "N/A"
 }
 ```
 
-- `bat_exposure` — `Critical` (tier 1), `High` (tier 2) or `Medium` (tier 3)
+- `exposure_tier` — `Critical` (tier 1), `High` (tier 2) or `Medium` (tier 3)
 - `stock_ticker` — `"N/A"` for unlisted suppliers; those are scanned via
   Google News instead of yfinance. **Check the symbol resolves to the right
   company before adding it**: `GPI` on the NYSE is Group 1 Automotive, not
@@ -123,10 +124,7 @@ re-tier a supplier, edit that file:
   headquarters: a strike, a power cut or a border closure hits the plant, not
   the registered office. Where the headquarters sits elsewhere, record it as
   `hq_country` so the fact isn't lost — Weener's plant is in Weener, Germany
-  while the group HQ moved to Ede, Netherlands in 2016; Cerdia's acetate tow
-  comes out of Freiburg, Germany while the company is registered in Basel; and
-  CNT's nicotine is produced under contract by Siegfried AG in Switzerland,
-  from a company headquartered in Heilbronn.
+  while the group HQ moved to Ede, Netherlands in 2016.
   Must match a country in `data/country_risk.json` to pick up a standing risk
   floor; a country absent from that file carries none, which is the correct
   state for stable countries
@@ -153,7 +151,7 @@ watchlist, which would read as "nothing to worry about".
 ### Price moves are judged per company, not on a fixed percentage
 
 A 3% fall is a normal Tuesday for Texas Instruments and a serious event for a
-packaging name that rarely moves 1%. Every price signal — supplier, peer and
+packaging name that rarely moves 1%. Every price signal — supplier and
 macro — is scored against that listing's own daily volatility over the last
 three months (`classify_price_move`):
 
@@ -180,7 +178,7 @@ Shares and the S&P 500 keep the rule above.
 
 yfinance reads a listing's news from Yahoo's `/xhr/ncp` endpoint. On 29
 September 2026 it began answering HTTP 500 for every symbol, AAPL included,
-and yfinance returned an empty list, so the peer and supplier news layers went
+and yfinance returned an empty list, so the supplier news layer went
 quiet. When `ticker.news` is empty the harvester now asks Yahoo's search
 endpoint (`yf.Search`), first by symbol, which only knows US listings, then by
 company name. Neither source returns only articles about the company asked
@@ -190,7 +188,7 @@ used it.
 
 ### A price reading says which session it is
 
-Every price reading — supplier, peer, macro market — carries `price_as_of`,
+Every price reading — supplier or macro market — carries `price_as_of`,
 the date of the trading session its latest close belongs to. yfinance does not
 always serve the newest session, and a reading used to look the same whichever
 day it came from:
@@ -211,14 +209,6 @@ day it came from:
 - **AMBER**: Any new vulnerability in last 7 days
 - **GREEN**: No changes
 
-### Competitor "Distress" Signal
-- **RED**: Item 1.03 (Bankruptcy) or Item 4.02 (Non-Reliance)
-- **GREEN**: Routine filings
-
-Item 5.02 (officer/director departure) is shown as context and never scored: a
-planned retirement files the same item code as a scandal-driven exit, and the
-filing does not say which.
-
 ### Macro pillar
 Scored from how unusual each region's market move is (S&P 500, EUR/USD,
 USD/CNY), on the same volatility yardstick — the S&P 500 on the share rule, the
@@ -231,9 +221,9 @@ live feed that still updates shows "not connected" rather than a stale number.
 
 ### Where a supplier sits is not the same as what happened to it
 
-Nine of the twenty-four suppliers are in countries carrying a standing risk
-floor (China, Finland, India, South Korea, South Africa). Folded into one
-number, that put a third of the watchlist at MEDIUM every day of the year,
+Six of the seventeen suppliers are in countries carrying a standing risk
+floor (China, Finland, South Africa). Folded into one
+number, that puts a third of the watchlist at MEDIUM every day of the year,
 wearing the same amber pill as a supplier with a CVE published against it that
 morning. Two levels are therefore recorded per supplier:
 
@@ -263,7 +253,7 @@ means a layout change) or `failed`, with a reason. A supplier missing from
 | Module | Reads | Entry point |
 |---|---|---|
 | `screening.py` | US Consolidated Screening List (one ~17 MB CSV merging twelve lists: OFAC SDN, BIS Entity List, Military End User, Treasury's Chinese military companies and more); DHS UFLPA Entity List; Federal Register, last 30 days | `screen_suppliers(suppliers, name_terms, now=None)` |
-| `filings_asia.py` | HKEXnews (Smoore 06969, BYD Electronic 00285) and CNINFO (EVE Energy 300014, Porton 300363), last 14 days | `fetch_asia_filings(now=None)` |
+| `filings_asia.py` | HKEXnews (BYD Electronic 00285) and CNINFO (EVE Energy 300014, Porton 300363), last 14 days | `fetch_asia_filings(now=None)` |
 | `ransom.py` | RansomLook `/api/recent` and `/api/search`, last 30 days | `fetch_ransom_claims(name_terms, now=None)` |
 
 `name_terms` is `{name: supplier_search_terms(name)}` from `update_intel.py`,
@@ -275,7 +265,7 @@ which the modules cannot import because it loads the watchlist at import.
   while a leak post titled "jabil.com" is Jabil and the DHS page's
   `Xinjiang&nbsp;Goens` is "Xinjiang Goens".
 - **No term under five characters on its own.** On the screening list "GPI"
-  is a Russian physics institute and "ITC" a Cypriot consultancy. A supplier
+  is a Russian physics institute. A supplier
   left with no longer name is listed under `unscreened` (today, Fuji).
 - **Companies only.** Screening-list people, vessels and aircraft are skipped:
   one SDN individual's alias ends in "Jabil".
@@ -291,16 +281,13 @@ checked. Huizhou BYD Electronic, for example, is screened as itself and
 through BYD Precision Manufacture, BYD Electronic (International) (HKEX 0285)
 and BYD Company. A hit through a parent carries `"via": "parent"` and the
 parent's name, so a reviewer sees it is the group that is listed, not the
-plant. Legal names also cover suppliers whose watchlist name is too short:
-CNT is screened as CONTRAF-NICOTEX-TOBACCO. To use them on leak sites too,
+plant. Legal names also rescue a supplier whose watchlist name is too short
+to screen on its own. To use them on leak sites too,
 pass `screening.expand_name_terms(name_terms)` to `fetch_ransom_claims`.
 
-Checking the parents turned up two changes of ownership. Mativ sold SWM's
-cigarette-paper business to Evergreen Hill Enterprise in 2023, so the watchlist
-entry that read SWM (Mativ) with the `MATV` ticker had been following a
-different company's share price since; it is now SWM International, unlisted,
-and scanned by name. International Paper sold its stake in the IP Sun joint
-venture in 2015; the entry keeps its name as the sample set has it.
+Checking the parents turned up a change of ownership: International Paper
+sold its stake in the IP Sun joint venture in 2015; the entry keeps its name
+as the sample set has it.
 
 ### Federal Register topics
 
@@ -316,8 +303,8 @@ and kept only when the title says what the document is about.
 | `section_301` | USTR | a country where a watchlist supplier is, or "various economies" | the categories sourced from that country; `[]` for "various economies" |
 | `section_232` | BIS, the President | a watchlist material: aluminium, steel, copper, polysilicon, semiconductors, critical minerals, lithium, graphite, timber, pulp | by material |
 | `uflpa` | DHS | UFLPA or forced labor | Batteries, EMS, EE Component |
-| `fda_ends` | FDA | ENDS, e-cigarettes, vaping, nicotine or tobacco products | EMS, Batteries, Nicotine, Oral Fleece |
-| `adcvd` | ITA, ITC | cellulose acetate, acetate tow, cigarette or tipping paper, lithium-ion, lithium hexafluorophosphate, anode material, paperboard, cartonboard, folding cartons | by product |
+| `cpsc_battery_safety` | CPSC | lithium-ion or other batteries | Batteries, EMS |
+| `adcvd` | ITA, USITC | cellulose acetate, acetate flake, dissolving pulp, lithium-ion, lithium hexafluorophosphate, anode material, paperboard, cartonboard, folding cartons | by product |
 
 ### Exchange filing flags
 
@@ -327,9 +314,8 @@ and kept only when the title says what the document is about.
 | medium | inside information, 质押 share pledge, 诉讼 litigation, 业绩预告 earnings pre-announcement, 减持 shareholder selling |
 
 For HKEX the headline category and the Chinese title are checked with the
-English title: Smoore's 2026-07-03 notice of its controlling shareholder
-selling down only says so in Chinese (減持) and in its category (Inside
-Information). Chinese terms are matched in simplified (CNINFO) and traditional
+English title: a notice of a controlling shareholder selling down may say so
+only in Chinese (減持) and in its category (Inside Information). Chinese terms are matched in simplified (CNINFO) and traditional
 (HKEX) characters, and a pledge being released (解除质押) is not a pledge.
 The exchanges' internal ids (HKEX stockId, CNINFO orgId) are looked up on
 every run, falling back to the ones found on 2026-09-29.
@@ -378,10 +364,10 @@ them. It is not yet called by `update_intel.py`.
 
 Which suppliers each signal reaches lives in `data/world_links.json`, edited by
 hand like `suppliers.json`: commodities map to supplier categories (Brent to
-filter materials, mechanical, EMS and batteries), chokepoints to supplier
-countries (the Asia–Europe lanes to China, Japan, South Korea and India) or,
+specialty chemicals, mechanical, EMS and batteries), chokepoints to supplier
+countries (the Asia–Europe lanes to China and Japan) or,
 for Hormuz, to every category that follows the oil price, and the Rhine to
-Cerdia, AMCOR and CNT by name. The tests check the file against the watchlist.
+AMCOR by name. The tests check the file against the watchlist.
 
 ```python
 collect_world_signals(suppliers: list[dict], now: datetime | None = None) -> dict
@@ -417,7 +403,7 @@ returns within 35 seconds. Things to know when reading it:
   4 cm still has about 1.2 m in the channel, so gauges carry the long-run mean
   as a reference but no percentage change.
 - **Only rises in a price count as risk.** A sharp fall in Brent is relief for
-  every buyer of acetate tow and plastics.
+  every buyer of chemicals and plastics.
 
 ## GDELT event files
 
@@ -466,20 +452,19 @@ person can read, written to the snapshot as `source_health`:
 
 ```json
 "source_health": {
-  "yfinance_prices": {"status": "ok", "detail": "prices for 3/3 markets, 4/4 peers, 12/12 listed suppliers", "checked_at": "2026-09-29T08:28:20+00:00"},
+  "yfinance_prices": {"status": "ok", "detail": "prices for 3/3 markets, 9/9 listed suppliers", "checked_at": "2026-09-29T08:28:20+00:00"},
   "fred": {"status": "empty", "detail": "FRED_API_KEY not set, so CPI and policy rates read not connected", "checked_at": "2026-09-29T08:27:10+00:00"}
 }
 ```
 
 The sources are `yfinance_prices`, `yfinance_news`, `google_news`, `fred`,
-`cisa`, `cpsc`, `ofac`, `ecb`, `sec`, `gdelt` and `claude`. Each pillar's
+`cisa`, `cpsc`, `ofac`, `ecb`, `gdelt` and `claude`. Each pillar's
 `status` follows from its own sources — `success` only when every one of them
 is `ok`, `degraded` otherwise:
 
 | Pillar | Sources |
 |---|---|
 | macro | yfinance prices for the three markets, FRED, ECB |
-| peers | yfinance prices and headlines for the peers, SEC EDGAR |
 | suppliers | yfinance prices and headlines for listed suppliers, Google News, CISA, CPSC, OFAC |
 
 GDELT and Claude feed no pillar. GDELT counts as `ok` when any country returned
@@ -540,7 +525,6 @@ every push and pull request. It skips the harvester's own data-only commits.
 
 ## Notes
 
-- SEC EDGAR requires a properly formatted User-Agent header
 - Some endpoints may require API keys (configured in the script)
 - The dashboard is fully static and can be deployed to any static host
 

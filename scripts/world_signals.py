@@ -203,7 +203,7 @@ FRED_MONTHLY_HISTORY_DAYS = 550  # thirteen months even when two months late
 # there slowly and stays. On 22 Sep 2026 the move said nothing (-1.1% on a
 # market moving 4.4% a day) and the level said notable ($114.89, 49.5% over a
 # $76.87 median). Only rises count: a 4-sigma fall in Brent is relief for every
-# buyer of acetate tow and plastics, and scoring it severe would turn good news
+# buyer of chemicals and plastics, and scoring it severe would turn good news
 # red.
 BRENT_Z_NOTABLE = 2.0
 BRENT_Z_SEVERE = 3.5

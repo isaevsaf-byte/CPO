@@ -21,8 +21,8 @@ interface WatchlistSupplier {
 
 const calendar = calendarData as unknown as RegulatoryCalendarData;
 const WATCHLIST: WatchlistSupplier[] = (
-  watchlistData as unknown as { suppliers: { name: string; category: string; bat_exposure: string }[] }
-).suppliers.map((s) => ({ name: s.name, category: s.category, tier: s.bat_exposure }));
+  watchlistData as unknown as { suppliers: { name: string; category: string; exposure_tier: string }[] }
+).suppliers.map((s) => ({ name: s.name, category: s.category, tier: s.exposure_tier }));
 const ALL_CATEGORIES = Array.from(new Set(WATCHLIST.map((s) => s.category)));
 
 const DAY_MS = 86_400_000;

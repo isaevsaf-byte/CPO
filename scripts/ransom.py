@@ -13,9 +13,8 @@ A post only counts when a supplier's full name or alias appears, whole-word,
 in its title. The search matches substrings of titles and descriptions: for
 "jabil" it returned Chip 1 Exchange, an electronics distributor whose leak
 description lists "sales orders to Jabil Defense"; for "BYD" it returned
-"PESA Bydgoszcz"; for "porton", "SPORTON International Inc."; for "mativ",
-eleven posts such as "Transformative Healthcare". None of those is a claim
-against the supplier.
+"PESA Bydgoszcz"; for "porton", "SPORTON International Inc.". None of those
+is a claim against the supplier.
 
 Entry point: fetch_ransom_claims(name_terms, now=None). Never raises.
 """
@@ -164,7 +163,7 @@ def fetch_ransom_claims(name_terms: dict, now=None, *, session=None,
 
     name_terms: supplier name -> uppercase search terms (name plus aliases),
         e.g. {name: supplier_search_terms(name)}. To add legal names from
-        data/supplier_parents.json (how CNT gets "CONTRAF NICOTEX"), pass
+        data/supplier_parents.json (how IP Sun gets "INTERNATIONAL PAPER SUN"), pass
         screening.expand_name_terms(name_terms) instead. Terms under five
         characters are ignored; a supplier left with none is listed under
         "unscreened".

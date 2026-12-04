@@ -1,7 +1,8 @@
 """Tests for scripts/filings_asia.py: HKEXnews and CNINFO announcements.
 
-Fixtures are responses recorded from both sites on 2026-09-29 (Smoore's
-2026-07-03 sell-down notice, EVE Energy's pledge notices), trimmed. No network.
+Fixtures keep the shape of responses recorded from both sites on 2026-09-29,
+trimmed: a Hong Kong fortnight with a controlling shareholder's sell-down
+notice among the monthly returns, and EVE Energy's pledge notices. No network.
 """
 
 import json
@@ -16,24 +17,24 @@ CST = timezone(timedelta(hours=8))
 HKEX_PREFIX_285 = ('callback({"more":"1","stockInfo":[{"stockId":20247,"code":"00285","name":"BYD ELECTRONIC"},'
                    '{"stockId":166831,"code":"02858","name":"YIXIN"},'
                    '{"stockId":1000301301,"code":"28500","name":"HU-YOFC@EC2703A"}]});\n')
-HKEX_PREFIX_6969 = ('callback({"more":"1","stockInfo":[{"stockId":1000044670,"code":"06969","name":"SMOORE INTL"},'
-                    '{"stockId":1000232792,"code":"69690","name":"BP#HSI  RC2708G"}]});\n')
+HKEX_PREFIX_WARRANTS = ('callback({"more":"1","stockInfo":[{"stockId":166831,"code":"02858","name":"YIXIN"},'
+                        '{"stockId":1000232792,"code":"28500","name":"BP#HSI  RC2708G"}]});\n')
 
-SMOORE_EN = [
-    {"DATE_TIME": "06/07/2026 18:00", "STOCK_CODE": "06969", "LONG_TEXT": "Monthly Returns",
+HKEX_EN = [
+    {"DATE_TIME": "06/07/2026 18:00", "STOCK_CODE": "00285", "LONG_TEXT": "Monthly Returns",
      "TITLE": "MONTHLY RETURN OF EQUITY ISSUER ON MOVEMENTS IN SECURITIES FOR THE MONTH ENDED 30 JUNE 2026 (Revised)",
      "FILE_LINK": "/listedco/listconews/sehk/2026/0706/2026070601428.pdf"},
-    {"DATE_TIME": "03/07/2026 20:30", "STOCK_CODE": "06969",
+    {"DATE_TIME": "03/07/2026 20:30", "STOCK_CODE": "00285",
      "LONG_TEXT": "Announcements and Notices - [Inside Information]",
      "TITLE": "REDUCTION PLAN OF CONTROLLING SHAREHOLDER OF THE COMPANY EXPIRES AND SUBSEQUENT REDUCTION PLAN",
      "FILE_LINK": "/listedco/listconews/sehk/2026/0703/2026070302379.pdf"},
-    {"DATE_TIME": "03/07/2026 18:00", "STOCK_CODE": "06969", "LONG_TEXT": "Monthly Returns",
+    {"DATE_TIME": "03/07/2026 18:00", "STOCK_CODE": "00285", "LONG_TEXT": "Monthly Returns",
      "TITLE": "MONTHLY RETURN OF EQUITY ISSUER ON MOVEMENTS IN SECURITIES FOR THE MONTH ENDED 30 JUNE 2026",
      "FILE_LINK": "/listedco/listconews/sehk/2026/0703/2026070301743.pdf"},
-    {"DATE_TIME": "19/06/2026 21:26", "STOCK_CODE": "06969", "LONG_TEXT": "Monthly Returns",
+    {"DATE_TIME": "19/06/2026 21:26", "STOCK_CODE": "00285", "LONG_TEXT": "Monthly Returns",
      "TITLE": "AN ANNOUNCEMENT BEFORE THE WINDOW", "FILE_LINK": "/listedco/listconews/sehk/2026/0619/x.pdf"},
 ]
-SMOORE_ZH = [
+HKEX_ZH = [
     {"DATE_TIME": "06/07/2026 18:00", "LONG_TEXT": "月報表",
      "TITLE": "截至二零二六年六月三十日止之股份發行人的證券變動月報表（經修訂）"},
     {"DATE_TIME": "03/07/2026 20:30", "LONG_TEXT": "公告及通告 - [內幕消息]",
@@ -97,11 +98,10 @@ class FakeExchanges:
         params = params or {}
         self.requests.append((url, dict(params)))
         if url.endswith("/search/prefix.do"):
-            text = HKEX_PREFIX_285 if params["name"] == "00285" else HKEX_PREFIX_6969
-            return self._answer("hkex_prefix", lambda: FakeResponse(text=text))
+            return self._answer("hkex_prefix", lambda: FakeResponse(text=HKEX_PREFIX_285))
         if url.endswith("/search/titleSearchServlet.do"):
-            smoore = params["stockId"] == "1000044670"
-            items = (SMOORE_EN if params["lang"] == "E" else SMOORE_ZH) if smoore else []
+            known = params["stockId"] == "20247"
+            items = (HKEX_EN if params["lang"] == "E" else HKEX_ZH) if known else []
             return self._answer(f"hkex_{params['lang']}", lambda: FakeResponse(json_data=hkex_payload(items)))
         raise AssertionError(f"unexpected GET {url}")
 
@@ -154,21 +154,21 @@ def test_severity_is_the_worst_flag(filings_asia):
 # ---------------------------------------------------------------------------
 def test_stock_lookup_takes_the_exact_code_not_warrants(filings_asia):
     assert filings_asia.parse_hkex_prefix(HKEX_PREFIX_285, "00285") == "20247"
-    assert filings_asia.parse_hkex_prefix(HKEX_PREFIX_6969, "06969") == "1000044670"
-    assert filings_asia.parse_hkex_prefix(HKEX_PREFIX_6969, "00285") is None
+    assert filings_asia.parse_hkex_prefix(HKEX_PREFIX_285, "02858") == "166831"
+    assert filings_asia.parse_hkex_prefix(HKEX_PREFIX_WARRANTS, "00285") is None
     with pytest.raises(ValueError):
         filings_asia.parse_hkex_prefix("<html>blocked</html>", "00285")
 
 
 def test_title_search_result_is_a_json_string(filings_asia):
     assert filings_asia.parse_hkex_result(hkex_payload([])) == []
-    assert len(filings_asia.parse_hkex_result(hkex_payload(SMOORE_EN))) == 4
+    assert len(filings_asia.parse_hkex_result(hkex_payload(HKEX_EN))) == 4
     with pytest.raises(ValueError):
         filings_asia.parse_hkex_result({"error": "busy"})
 
 
 def test_hkex_filings_use_both_languages_and_the_window(filings_asia):
-    filings = filings_asia.hkex_filings(SMOORE_EN, SMOORE_ZH, "06969", "2026-06-26")
+    filings = filings_asia.hkex_filings(HKEX_EN, HKEX_ZH, "00285", "2026-06-26")
     assert [f["date"] for f in filings] == ["2026-07-06", "2026-07-03", "2026-07-03"]
     selldown = filings[1]
     assert selldown == {
@@ -178,13 +178,13 @@ def test_hkex_filings_use_both_languages_and_the_window(filings_asia):
         "flags": ["inside information", "shareholder selling (减持)"],
         "severity": "medium",
         "exchange": "HKEX",
-        "stock_code": "06969",
+        "stock_code": "00285",
     }
     assert filings[2]["flags"] == []  # the monthly return at 18:00 is paired with its own twin
 
 
 def test_hkex_filings_without_chinese_still_flag_the_category(filings_asia):
-    filings = filings_asia.hkex_filings(SMOORE_EN, None, "06969", "2026-06-26")
+    filings = filings_asia.hkex_filings(HKEX_EN, None, "00285", "2026-06-26")
     assert filings[1]["flags"] == ["inside information"]
 
 
@@ -216,13 +216,15 @@ def test_fetch_asia_filings_contract(filings_asia):
     assert set(result) == {"fetched_at", "window_days", "filings", "listings", "sources", "duration_seconds"}
     assert result["window_days"] == 14
     assert {k: v["status"] for k, v in result["sources"].items()} == {"hkexnews": "ok", "cninfo": "ok"}
-    assert set(result["filings"]) == {"Smoore", "Huizhou BYD Electronic", "EVE Energy", "Porton"}
-    assert result["filings"]["Huizhou BYD Electronic"] == []
+    assert set(result["filings"]) == {"Huizhou BYD Electronic", "EVE Energy", "Porton"}
+    assert [f["date"] for f in result["filings"]["Huizhou BYD Electronic"]] == [
+        "2026-07-06", "2026-07-03", "2026-07-03"]
     assert result["filings"]["Porton"] == []
     assert [f["date"] for f in result["filings"]["EVE Energy"]] == ["2026-07-07", "2026-07-04"]
-    assert result["listings"]["Smoore"] == {
-        "exchange": "HKEX", "code": "06969", "listed_entity": "Smoore International Holdings Limited",
-        "id": "1000044670", "id_source": "live"}
+    assert result["listings"]["Huizhou BYD Electronic"] == {
+        "exchange": "HKEX", "code": "00285",
+        "listed_entity": "BYD Electronic (International) Company Limited",
+        "id": "20247", "id_source": "live"}
     assert result["listings"]["EVE Energy"]["id"] == "9900008311"
     searches = [p for url, p in session.requests if url.endswith("titleSearchServlet.do")]
     assert {(p["fromDate"], p["toDate"]) for p in searches} == {("20260626", "20260710")}
@@ -232,8 +234,8 @@ def test_fetch_asia_filings_contract(filings_asia):
 def test_a_failed_id_lookup_falls_back_to_the_known_id(filings_asia):
     result = filings_asia.fetch_asia_filings(NOW, session=FakeExchanges(fail={"hkex_prefix", "cninfo_lookup"}))
     assert result["sources"]["hkexnews"]["status"] == "ok"
-    assert result["listings"]["Smoore"]["id_source"] == "fallback"
-    assert result["listings"]["Smoore"]["id"] == "1000044670"
+    assert result["listings"]["Huizhou BYD Electronic"]["id_source"] == "fallback"
+    assert result["listings"]["Huizhou BYD Electronic"]["id"] == "20247"
     assert "stock lookup failed" in result["sources"]["hkexnews"]["detail"]
     assert result["listings"]["Porton"] == {
         "exchange": "SZSE", "code": "300363", "listed_entity": "Porton Pharma Solutions Ltd.",
@@ -244,7 +246,7 @@ def test_missing_chinese_titles_are_noted_not_fatal(filings_asia):
     result = filings_asia.fetch_asia_filings(NOW, session=FakeExchanges(fail={"hkex_ZH"}))
     assert result["sources"]["hkexnews"]["status"] == "ok"
     assert "flagged on English only" in result["sources"]["hkexnews"]["detail"]
-    assert result["filings"]["Smoore"][1]["flags"] == ["inside information"]
+    assert result["filings"]["Huizhou BYD Electronic"][1]["flags"] == ["inside information"]
 
 
 def test_one_exchange_failing_leaves_the_other(filings_asia):
@@ -254,7 +256,7 @@ def test_one_exchange_failing_leaves_the_other(filings_asia):
     assert result["sources"]["hkexnews"]["status"] == "ok"
     # Absent means unknown; an empty list would claim a quiet fortnight.
     assert "EVE Energy" not in result["filings"] and "Porton" not in result["filings"]
-    assert "Smoore" in result["filings"]
+    assert "Huizhou BYD Electronic" in result["filings"]
 
 
 def test_fetch_asia_filings_never_raises(filings_asia):

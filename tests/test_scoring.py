@@ -168,7 +168,7 @@ def test_short_and_ambiguous_terms_are_dropped_when_safe(harvester):
     assert "TI" not in harvester.supplier_search_terms("Texas Instruments")
     assert "EASTMAN" not in harvester.supplier_search_terms("Eastman")
     # But a supplier is never left with no screening at all.
-    assert harvester.supplier_search_terms("Fuji") == ["FUJI"]
+    assert harvester.supplier_search_terms("CNT") == ["CNT"]
 
 
 def test_supplier_terms_hit_is_whole_word(harvester):
@@ -177,10 +177,10 @@ def test_supplier_terms_hit_is_whole_word(harvester):
 
 
 def test_sanctions_screening_is_conservative(harvester):
-    names = ["JABIL SOMETHING LLC", "FUJI TRADING LLC", "UNRELATED ENTITY"]
+    names = ["JABIL SOMETHING LLC", "UNRELATED ENTITY"]
     assert harvester.match_supplier_sanctions("Jabil", names) == ["JABIL SOMETHING LLC"]
     # Short names are too generic to screen on.
-    assert harvester.match_supplier_sanctions("Fuji", names) == []
+    assert harvester.match_supplier_sanctions("ITC", names) == []
 
 
 # ---------------------------------------------------------------------------
@@ -248,7 +248,8 @@ def test_gdelt_queue_still_puts_staleness_first(harvester):
 
 US_SUPPLIERS = [
     {"name": "GPI", "category": "Printed Packaging"},
-    {"name": "Eastman", "category": "Specialty Chemicals"},
+    {"name": "Eastman", "category": "Filter Materials"},
+    {"name": "SWM (Mativ)", "category": "Fine Papers"},
     {"name": "Texas Instruments", "category": "EE Component"},
     {"name": "Jabil", "category": "Mechanical"},
 ]
@@ -298,7 +299,7 @@ def test_a_spaced_hyphen_inside_the_headline_is_not_a_credit(harvester):
         ("Leading Wrongful Death Lawyer in Port St . Lucie , FL , Shares", "USA", US_SUPPLIERS, True),
         ("Ed Davey serves chips on Brighton Pier ahead of conference", "South Africa", SAPPI, False),
         ("Idaho has plenty at risk in our current trade war with Canada", "Switzerland",
-         [{"name": "AMCOR", "category": "Printed Packaging"}], False),
+         [{"name": "AMCOR", "category": "Printed Packaging"}, {"name": "CNT", "category": "Nicotine"}], False),
     ],
 )
 def test_live_false_positives_are_not_supply_chain_news(harvester, title, country, suppliers, domestic):

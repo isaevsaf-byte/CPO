@@ -98,32 +98,14 @@ def test_bare_timestamps_are_read_as_utc(archiver):
     assert cleaned["at"] == "2026-09-14T11:08:30+00:00"
 
 
-def test_an_entry_is_archived_with_its_wording_untouched(archiver):
-    """The archive is a record of what the board said at the time. It keeps the
-    headline and the detail exactly as they were logged."""
-    logged = entry(detail="Exposure tier: High. BATCH recall under review; cause unconfirmed.")
-    cleaned = archiver.clean_entry(logged)
-    assert cleaned["headline"] == logged["headline"]
-    assert cleaned["detail"] == logged["detail"]
-
-
-def test_a_backfill_never_reads_history_from_before_the_current_watchlist(
-        archiver, tmp_path, monkeypatch):
-    """Snapshots committed before the watchlist was reworked describe a different
-    list. A manual backfill must not carry their entries back into the archive,
-    whatever start date it is asked for."""
-    asked = []
-
-    def fake_history(repo, since):
-        asked.append(since)
-        return [], 0
-
-    monkeypatch.setattr(archiver, "collect_history_entries", fake_history)
-    archiver.backfill(tmp_path / "archive.json", repo=tmp_path, since="2026-09-02", dry_run=True)
-    later = "2027-03-01"
-    archiver.backfill(tmp_path / "archive.json", repo=tmp_path, since=later, dry_run=True)
-    assert asked == [archiver.BACKFILL_FROM, later]
-    assert archiver.BACKFILL_FROM > "2026-09-02"
+def test_the_buyer_is_never_named(archiver):
+    cleaned = archiver.clean_entry(entry(detail="BAT exposure: High. Cause unconfirmed."))
+    assert cleaned["detail"] == "Exposure tier: High. Cause unconfirmed."
+    assert archiver.scrub_buyer("High exposure to BAT requires review") == (
+        "High exposure to the company requires review"
+    )
+    # Whole words only: a batch is not the buyer.
+    assert archiver.scrub_buyer("BATCH recall") == "BATCH recall"
 
 
 def test_entries_missing_what_the_page_needs_are_dropped(archiver):

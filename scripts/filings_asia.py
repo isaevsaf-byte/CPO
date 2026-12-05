@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Exchange announcements for the watchlist's Hong Kong and Shenzhen listings.
 
-- HKEXnews title search: BYD Electronic (00285), the listed parent of
-  Huizhou BYD Electronic.
+- HKEXnews title search: Smoore (06969) and BYD Electronic (00285), the
+  listed parent of Huizhou BYD Electronic.
 - CNINFO, the Shenzhen exchange's disclosure site: EVE Energy (300014) and
   Porton (300363).
 
@@ -45,6 +45,8 @@ EXCHANGE_TZ = timezone(timedelta(hours=8))
 # known_id: the id each site returned on 2026-09-29, used only if the live
 # lookup fails.
 LISTINGS = (
+    {"supplier": "Smoore", "exchange": "HKEX", "code": "06969", "known_id": "1000044670",
+     "listed_entity": "Smoore International Holdings Limited"},
     {"supplier": "Huizhou BYD Electronic", "exchange": "HKEX", "code": "00285", "known_id": "20247",
      "listed_entity": "BYD Electronic (International) Company Limited"},
     {"supplier": "EVE Energy", "exchange": "SZSE", "code": "300014", "known_id": "9900008311",
@@ -74,8 +76,8 @@ CNINFO_HEADERS = {
 # (label shown on the board, severity, English phrases matched whole-word,
 # Chinese terms matched anywhere). Each Chinese term is listed in simplified
 # characters for CNINFO and traditional for HKEXnews, whose Chinese titles are
-# traditional: a notice of a controlling shareholder's sell-down reads
-# "減持" there, which the simplified "减持" does not match.
+# traditional: Smoore's 2026-07-03 notice of its controlling shareholder's
+# sell-down reads "減持", which the simplified "减持" does not match.
 FLAG_RULES = (
     ("profit warning", "high", ("profit warning",), ()),
     ("trading halt", "high", ("trading halt",), ()),

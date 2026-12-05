@@ -26,11 +26,11 @@ ITEM_KEYS = {
 }
 
 ROSTER = [
-    {"name": "Weener", "category": "Mechanical", "location": "Germany"},
+    {"name": "Cerdia", "category": "Filter Materials", "location": "Germany"},
     {"name": "AMCOR", "category": "Printed Packaging", "location": "Switzerland"},
-    {"name": "Tenowo", "category": "Nonwovens", "location": "Germany"},
-    {"name": "Huizhou BYD Electronic", "category": "EMS", "location": "China"},
-    {"name": "Daicel", "category": "Specialty Chemicals", "location": "Japan"},
+    {"name": "CNT", "category": "Nicotine", "location": "Switzerland"},
+    {"name": "Smoore", "category": "EMS", "location": "China"},
+    {"name": "ITC", "category": "Nicotine", "location": "India"},
     {"name": "Stora Enso", "category": "Printing Substrates", "location": "Finland"},
     {"name": "Jabil", "category": "Mechanical", "location": "USA"},
 ]
@@ -39,8 +39,8 @@ LINKS = {
     "commodities": {
         "brent": {
             "series": "DCOILBRENTEU", "label": "Brent crude", "unit": "USD/bbl", "frequency": "daily",
-            "feeds": "specialty chemicals and plastics",
-            "categories": ["Specialty Chemicals", "Mechanical", "EMS", "Batteries"],
+            "feeds": "acetate tow and plastics",
+            "categories": ["Filter Materials", "Mechanical", "EMS", "Batteries"],
         },
         "eu_gas": {
             "series": "PNGASEUUSDM", "label": "EU natural gas", "unit": "USD/MMBtu", "frequency": "monthly",
@@ -49,9 +49,9 @@ LINKS = {
     },
     "chokepoints": {
         "Strait of Hormuz": {"countries": [], "exposure_from_commodity": "brent", "route": "the oil price"},
-        "Suez Canal": {"countries": ["China", "Japan"], "route": "the Asia-Europe route"},
+        "Suez Canal": {"countries": ["China", "India"], "route": "the Asia-Europe route"},
     },
-    "rivers": {"Rhine": {"suppliers": ["Weener", "AMCOR", "Tenowo"]}},
+    "rivers": {"Rhine": {"suppliers": ["Cerdia", "AMCOR", "CNT"]}},
 }
 
 
@@ -87,7 +87,7 @@ def test_hormuz_collapse_is_severe_and_reaches_every_oil_derived_input(ws):
     assert item["as_of"] == "2026-09-20"
     # No country link: the whole exposure comes through Brent's categories,
     # including one no roster supplier currently sits in.
-    assert item["affected_suppliers"] == ["Weener", "Huizhou BYD Electronic", "Daicel", "Jabil"]
+    assert item["affected_suppliers"] == ["Cerdia", "Smoore", "Jabil"]
     assert "Batteries" in item["affected_categories"]
     assert "week to 20 Sep" in item["headline"] and "96% fewer" in item["headline"]
 
@@ -104,8 +104,8 @@ def test_country_link_reaches_suppliers_located_there(ws):
     rows = week("Suez Canal", date(2026, 9, 20), 20.0) + week("Suez Canal", date(2025, 9, 20), 41.0)
     [item] = ws.chokepoint_signals(rows, LINKS, ROSTER, NOW)
     assert item["severity"] == "notable"
-    assert item["affected_suppliers"] == ["Huizhou BYD Electronic", "Daicel"]
-    assert item["affected_categories"] == ["EMS", "Specialty Chemicals"]
+    assert item["affected_suppliers"] == ["Smoore", "ITC"]
+    assert item["affected_categories"] == ["EMS", "Nicotine"]
 
 
 def test_a_stalled_feed_does_not_pass_last_years_rows_off_as_this_week(ws):
@@ -159,9 +159,9 @@ def test_kaub_reading_quotes_the_forecast_and_the_route(ws):
     # A gauge height is not a depth, so there is no percentage against normal.
     assert item["baseline"] == 208 and item["change_pct"] is None
     assert (item["forecast_low"], item["forecast_high"]) == (2.0, 5.0)
-    assert item["affected_suppliers"] == ["Weener", "AMCOR", "Tenowo"]
+    assert item["affected_suppliers"] == ["Cerdia", "AMCOR", "CNT"]
     assert "forecast 2-5 cm" in item["headline"]
-    assert "Weener, AMCOR and Tenowo" in item["headline"]
+    assert "Cerdia, AMCOR and CNT" in item["headline"]
 
 
 def test_maxau_is_judged_on_its_own_bars(ws):
@@ -205,12 +205,12 @@ def test_hazards_match_supplier_countries_and_follow_the_latest_episode(ws):
         # Orange at its peak, green now: listed, but no longer driving the level.
         gdacs_feature("FL", 2, "Orange", ["CHN"], episode_alert="Green",
                       frm="2026-07-31T01:00:00", to="2026-09-27T01:00:00"),
-        gdacs_feature("TC", 3, "Orange", ["JPN"], name="ONE-26",
+        gdacs_feature("TC", 3, "Orange", ["IND"], name="ONE-26",
                       severity={"severity": 83.3328, "severityunit": "km/h"}),
         # No supplier in Mexico.
         gdacs_feature("TC", 4, "Red", ["MEX"], name="POLO-26"),
         # The same event twice: the later episode wins.
-        gdacs_feature("TC", 3, "Green", ["JPN"], name="ONE-26", episode=0),
+        gdacs_feature("TC", 3, "Green", ["IND"], name="ONE-26", episode=0),
     ]
     items = {item["id"]: item for item in ws.hazard_signals(features, ROSTER)}
     assert set(items) == {"hazard-gdacs-dr-1", "hazard-gdacs-fl-2", "hazard-gdacs-tc-3"}
@@ -219,7 +219,7 @@ def test_hazards_match_supplier_countries_and_follow_the_latest_episode(ws):
     assert ITEM_KEYS <= set(drought)
     assert drought["severity"] == "notable"
     assert drought["label"] == "Drought in Germany and Switzerland (+2 more)"
-    assert drought["affected_suppliers"] == ["Weener", "AMCOR", "Tenowo"]
+    assert drought["affected_suppliers"] == ["Cerdia", "AMCOR", "CNT"]
     assert drought["as_of"] == "2026-09-27"
     assert "21 Dec 2025 to 27 Sep 2026" in drought["headline"]
 
@@ -232,7 +232,7 @@ def test_hazards_match_supplier_countries_and_follow_the_latest_episode(ws):
     assert cyclone["severity"] == "notable"
     assert cyclone["label"] == "Tropical cyclone ONE-26"
     assert cyclone["value"] == 83.3
-    assert "winds up to 83 km/h; Daicel is based there." in cyclone["headline"]
+    assert "winds up to 83 km/h; ITC is based there." in cyclone["headline"]
 
 
 # ---------------------------------------------------------------------------
@@ -287,7 +287,7 @@ def test_brent_item_names_its_driver(ws):
     assert item["severity"] == "severe"
     assert item["baseline"] == 100.0 and item["change_pct"] == 60.0
     assert item["source_url"] == "https://fred.stlouisfed.org/series/DCOILBRENTEU"
-    assert item["affected_suppliers"] == ["Weener", "Huizhou BYD Electronic", "Daicel", "Jabil"]
+    assert item["affected_suppliers"] == ["Cerdia", "Smoore", "Jabil"]
     assert "$160.00 a barrel on 22 Sep" in item["headline"]
     assert "60% above its one-year median" in item["_driver"]
 
@@ -354,7 +354,7 @@ def fake_web(url, params=None):
     if "/KAUB/WV/" in url:
         return FakeResponse([{"timestamp": "2026-09-30T10:00:00+02:00", "value": 2.0, "type": "forecast"}])
     if "gdacs" in url:
-        return FakeResponse({"type": "FeatureCollection", "features": [gdacs_feature("TC", 3, "Orange", ["JPN"], name="ONE-26")]})
+        return FakeResponse({"type": "FeatureCollection", "features": [gdacs_feature("TC", 3, "Orange", ["IND"], name="ONE-26")]})
     if "fredgraph" in url:
         if params["id"] == "DCOILBRENTEU":
             return FakeResponse(text=fred_csv("DCOILBRENTEU", daily_series(date(2026, 9, 22), [100.0] * 300 + [114.89])))

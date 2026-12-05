@@ -1,6 +1,7 @@
 import type {
   ChangeLogEntry,
   Exposure,
+  PeerGroupItem,
   RAGScore,
   RagHistoryEntry,
   RiskLevel,
@@ -25,6 +26,28 @@ import { parseSnapshotTime } from './time';
 
 const HOUR_MS = 3_600_000;
 const DAY_MS = 86_400_000;
+
+// ---------------------------------------------------------------------------
+// The buyer is "the company"
+// ---------------------------------------------------------------------------
+
+// Harvested text names the buyer, by abbreviation or in full, in phrases like
+// "<buyer> exposure: High". The site never does, so every snapshot string the
+// brief shows goes through this first.
+const BUYER = /\b(?:British American Tobacco|BAT)(['’]s)?(\s+exposure)?\b/g;
+
+export function neutralBuyer(text: string): string {
+  return text.replace(
+    BUYER,
+    (_match: string, possessive: string | undefined, exposure: string | undefined, offset: number, whole: string) => {
+      const before = whole.slice(0, offset);
+      const startsSentence = before.trim() === '' || /[.!?:]\s*$/.test(before);
+      let out = possessive || exposure ? "the company's" : 'the company';
+      if (exposure) out += ' exposure';
+      return startsSentence ? out.charAt(0).toUpperCase() + out.slice(1) : out;
+    },
+  );
+}
 
 // ---------------------------------------------------------------------------
 // Status
@@ -99,11 +122,11 @@ function detailsHref(name: string): string {
 }
 
 // The dashboard's action list, in the dashboard's order: sanctions matches,
-// then CRITICAL suppliers by event level, then HIGH only if
+// then CRITICAL (suppliers by event level, then peers), then HIGH only if
 // fewer than three items so far. Event level is event_risk_level, falling
 // back to risk_level, so a standing country floor never creates an action.
 // One difference: an entity already listed is not listed twice.
-export function buildActionItems(suppliers: Supplier[]): BriefAction[] {
+export function buildActionItems(suppliers: Supplier[], peers: PeerGroupItem[]): BriefAction[] {
   const items: BriefAction[] = [];
   const add = (item: BriefAction) => {
     if (!items.some((existing) => existing.href === item.href)) items.push(item);
@@ -119,6 +142,9 @@ export function buildActionItems(suppliers: Supplier[]): BriefAction[] {
     .forEach((supplier) =>
       add({ kind: 'critical', label: `${supplier.name}: ${supplier.last_signal}`, href: detailsHref(supplier.name) }),
     );
+  peers
+    .filter((peer) => peer.risk_level === 'CRITICAL')
+    .forEach((peer) => add({ kind: 'critical', label: `${peer.name}: ${peer.last_signal}`, href: detailsHref(peer.name) }));
   if (items.length < 3) {
     suppliers
       .filter((supplier) => eventLevel(supplier) === 'HIGH')
@@ -127,7 +153,7 @@ export function buildActionItems(suppliers: Supplier[]): BriefAction[] {
       );
   }
 
-  return items;
+  return items.map((item) => ({ ...item, label: neutralBuyer(item.label) }));
 }
 
 // ---------------------------------------------------------------------------
@@ -153,7 +179,7 @@ export function standingExposure(
       reason: floor.reason,
       suppliers: [],
     };
-    group.suppliers.push({ name: supplier.name, category: supplier.category, exposure: supplier.exposure_tier });
+    group.suppliers.push({ name: supplier.name, category: supplier.category, exposure: supplier.bat_exposure });
     groups.set(supplier.location, group);
   });
 

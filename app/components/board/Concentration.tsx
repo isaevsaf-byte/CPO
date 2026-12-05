@@ -3,8 +3,8 @@ import type { Supplier } from '../../../types/intel';
 // The board reports what happened to a supplier. The first thing a procurement
 // lead asks is a different question: where do I have no second source? On the
 // sample watchlist the answer was sitting in the data unasked — both EMS
-// suppliers are in China, and several categories run on a single
-// supplier — while the banner read "All clear".
+// suppliers, the whole vape-device line, are in China, and three categories
+// run on a single supplier — while the banner read "All clear".
 
 type Thinness = 'one-country' | 'single-source' | 'spread';
 
@@ -30,10 +30,10 @@ function classify(suppliers: Supplier[]): CategoryRow[] {
     const countries = Array.from(new Set(list.map((s) => s.location)));
     const thinness: Thinness =
       list.length === 1 ? 'single-source' : countries.length === 1 ? 'one-country' : 'spread';
-    const severe = thinness !== 'spread' && list.some((s) => s.exposure_tier === 'Critical' || s.exposure_tier === 'High');
+    const severe = thinness !== 'spread' && list.some((s) => s.bat_exposure === 'Critical' || s.bat_exposure === 'High');
     rows.push({
       category,
-      suppliers: [...list].sort((a, b) => (TIER_ORDER[a.exposure_tier] ?? 3) - (TIER_ORDER[b.exposure_tier] ?? 3)),
+      suppliers: [...list].sort((a, b) => (TIER_ORDER[a.bat_exposure] ?? 3) - (TIER_ORDER[b.bat_exposure] ?? 3)),
       countries,
       thinness,
       severe,
@@ -45,13 +45,13 @@ function classify(suppliers: Supplier[]): CategoryRow[] {
 
 function tierChip(s: Supplier) {
   const tone =
-    s.exposure_tier === 'Critical' ? 'border-red-300 bg-red-50 text-red-800' :
-    s.exposure_tier === 'High' ? 'border-amber-300 bg-amber-50 text-amber-800' :
+    s.bat_exposure === 'Critical' ? 'border-red-300 bg-red-50 text-red-800' :
+    s.bat_exposure === 'High' ? 'border-amber-300 bg-amber-50 text-amber-800' :
     'border-gray-200 bg-gray-50 text-gray-700';
   return (
     <span key={s.name} className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[11px] font-medium ${tone}`}>
       {s.name}
-      <span className="font-normal opacity-70">· {s.location} · {s.exposure_tier}</span>
+      <span className="font-normal opacity-70">· {s.location} · {s.bat_exposure}</span>
     </span>
   );
 }
@@ -64,7 +64,7 @@ export default function Concentration({ suppliers }: { suppliers: Supplier[] }) 
 
   const criticalByCountry = new Map<string, number>();
   for (const s of suppliers) {
-    if (s.exposure_tier !== 'Critical') continue;
+    if (s.bat_exposure !== 'Critical') continue;
     criticalByCountry.set(s.location, (criticalByCountry.get(s.location) ?? 0) + 1);
   }
   const criticalTotal = Array.from(criticalByCountry.values()).reduce((a, b) => a + b, 0);

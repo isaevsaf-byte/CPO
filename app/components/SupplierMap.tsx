@@ -430,7 +430,7 @@ function titleCase(level: string): string {
  * grey ring instead.
  */
 export function buildMapCountries(
-  suppliers: Pick<Supplier, 'name' | 'location' | 'risk_level' | 'event_risk_level' | 'exposure_tier'>[],
+  suppliers: Pick<Supplier, 'name' | 'location' | 'risk_level' | 'event_risk_level' | 'bat_exposure'>[],
   countryRisk: Record<string, { level: string; reason: string }> = {}
 ): SupplierMapCountry[] {
   const byCountry = new Map<string, SupplierMapCountry>();
@@ -446,7 +446,7 @@ export function buildMapCountries(
       };
       byCountry.set(s.location, entry);
     }
-    entry.suppliers.push({ name: s.name, level: s.event_risk_level ?? s.risk_level, tier: s.exposure_tier });
+    entry.suppliers.push({ name: s.name, level: s.event_risk_level ?? s.risk_level, tier: s.bat_exposure });
   }
   return Array.from(byCountry.values());
 }

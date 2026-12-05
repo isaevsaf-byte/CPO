@@ -31,6 +31,7 @@ export const KIND_LABELS: Record<ChangeKind, string> = {
   supplier_risk: 'Supplier risk level',
   supplier_signal: 'Supplier signal',
   price_move: 'Unexplained price fall',
+  peer_risk: 'Competitor',
   macro_trend: 'Economic outlook',
   supplier_added: 'Supplier added',
   supplier_removed: 'Supplier removed',
@@ -42,7 +43,28 @@ const COMPANY_KINDS: ReadonlySet<string> = new Set([
   'supplier_signal',
   'supplier_added',
   'price_move',
+  'peer_risk',
 ]);
+
+// The board never names the buyer. The archive is already clean (see
+// scripts/backfill_archive.py); entries merged straight from the snapshot are
+// not, and neither would be a competitor entry about the buyer itself.
+const BUYER_FULL_NAMES = ['British American Tobacco'];
+const BUYER_PHRASES: [RegExp, string][] = [
+  [/\bBAT exposure\b/g, 'Exposure tier'],
+  [/\bexposure to BAT\b/g, 'exposure to the company'],
+  [/\bBAT's\b/g, "the company's"],
+  [/\bBAT\b/g, 'the company'],
+];
+
+export function scrubBuyer(text: string): string {
+  let out = text;
+  for (const name of BUYER_FULL_NAMES) {
+    out = out.replace(new RegExp(`^${name}\\b`), 'The company').split(name).join('the company');
+  }
+  for (const [pattern, replacement] of BUYER_PHRASES) out = out.replace(pattern, replacement);
+  return out;
+}
 
 // Snapshots written before timestamps carried an offset are bare UTC.
 export function parseUtc(iso: string): Date {
@@ -184,7 +206,7 @@ export function buildTrackRecord({
   snapshotLog?: ChangeLogEntry[];
   /** The snapshot's last_updated: the record runs at least this far. */
   snapshotUpdated?: string;
-  /** Suppliers on the board today, which have a /details page. */
+  /** Suppliers and competitors on the board today, which have a /details page. */
   companyNames: string[];
 }): TrackRecordData {
   const entries = mergeRecord(archive, snapshotLog);
@@ -214,9 +236,9 @@ export function buildTrackRecord({
       id: `${entry.at}-${idx}`,
       kind: entry.kind,
       direction: entry.direction,
-      entity: entry.entity,
-      headline: entry.headline,
-      detail: entry.detail,
+      entity: scrubBuyer(entry.entity),
+      headline: scrubBuyer(entry.headline),
+      detail: scrubBuyer(entry.detail),
       entityHref: entityHref(entry),
     };
     harvest.entries.push(trackEntry);
@@ -261,7 +283,7 @@ export function buildTrackRecord({
   const priceFalls: TrackEntityCount[] = Array.from(falls.entries())
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     .map(([entity, count]) => ({
-      entity,
+      entity: scrubBuyer(entity),
       href: companies.has(entity) ? `/details/${encodeURIComponent(entity)}` : null,
       count,
     }));

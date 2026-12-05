@@ -13,14 +13,12 @@ feeds:
   sides before comparing. The DHS UFLPA page writes "Xinjiang&nbsp;Goens
   Energy Technology", so a pattern with a plain space never saw it;
   RansomLook titles victims by domain ("camorim.com.br", "bakemyday.se"),
-  which folds to "CAMORIM COM BR"; and an alias written with a bracket,
-  such as "GPI (GRAPHIC PACKAGING)", ends in ")", where a regex \\b after
-  the bracket can never match.
+  which folds to "CAMORIM COM BR"; and the alias "SWM (MATIV)" ends in ")",
+  where a regex \\b after the bracket can never match.
 - Terms shorter than five characters are never screened on their own, even
   when they are a supplier's only name. On the Consolidated Screening List
-  "GPI" is an alias of the Prokhorov General Physics Institute, and other
-  three-letter names collide with unrelated companies and aircraft
-  registrations in the same way.
+  "GPI" is an alias of the Prokhorov General Physics Institute and "ITC"
+  names an SDN consultancy in Cyprus and an Iran Air aircraft (EP-ITC).
   supplier_search_terms keeps such names as a last resort so news scanning
   has something to search for; for a sanctions or leak-site flag a wrong
   match is worse than none, so a supplier left with no long term is
@@ -66,8 +64,8 @@ def first_match(haystack: str, terms) -> str | None:
 def covering_terms(terms) -> list:
     """The fewest terms whose substring searches return everything the full set would.
 
-    A substring search for "SAPPI" already returns every post containing
-    "SAPPI LIMITED", so the longer term adds nothing but a request.
+    A substring search for "MATIV" already returns every post containing
+    "SWM MATIV", so the longer term adds nothing but a request.
     """
     chosen = []
     for term in sorted(set(terms), key=len):

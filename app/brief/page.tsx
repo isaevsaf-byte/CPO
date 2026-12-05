@@ -14,6 +14,7 @@ import {
   buildActionItems,
   changesInWindow,
   checksInWindow,
+  neutralBuyer,
   readWorldSignals,
   standingExposure,
   statusHeadline,
@@ -70,11 +71,12 @@ export default function BriefPage() {
   const asOf = parseSnapshotTime(snapshot.last_updated);
   const weekStart = new Date(asOf.getTime() - WINDOW_DAYS * DAY_MS);
   const suppliers = snapshot.suppliers?.suppliers ?? [];
+  const peers = snapshot.peer_group ?? [];
   const history = snapshot.rag_history ?? [];
 
   const score: RAGScore = snapshot.overall_rag?.score ?? history[history.length - 1]?.overall ?? 'UNKNOWN';
   const tone = STATUS_TONE[score] ?? STATUS_TONE.UNKNOWN;
-  const actions = buildActionItems(suppliers);
+  const actions = buildActionItems(suppliers, peers);
   const topActions = actions.slice(0, 3);
 
   const streak = statusStreak(history, asOf);
@@ -151,6 +153,7 @@ export default function BriefPage() {
                   {(
                     [
                       ['Macro', pillars.macro],
+                      ['Peers', pillars.peers],
                       ['Suppliers', pillars.suppliers],
                     ] as const
                   ).map(([label, pillar]) => (
@@ -194,9 +197,9 @@ export default function BriefPage() {
                     const marker = changeMarker(entry);
                     const body = (
                       <>
-                        <span className="block text-sm font-medium text-gray-900">{entry.headline}</span>
+                        <span className="block text-sm font-medium text-gray-900">{neutralBuyer(entry.headline)}</span>
                         {entry.detail && (
-                          <span className="block text-xs text-gray-600 mt-0.5 leading-relaxed">{entry.detail}</span>
+                          <span className="block text-xs text-gray-600 mt-0.5 leading-relaxed">{neutralBuyer(entry.detail)}</span>
                         )}
                       </>
                     );

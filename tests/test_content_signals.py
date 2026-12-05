@@ -2,7 +2,7 @@
 
 These pin the content-side rules: which words in a headline count as a risk
 signal, which company a headline is actually about, when a country counts as
-escalated, what investor content in a supplier's feed may not do, what the
+escalated, what a peer's headline and filing summary may claim, what the
 executive summary is given and keeps, and how text reaches Slack and Telegram.
 Everything is offline; every fetch is stubbed.
 """
@@ -40,11 +40,11 @@ def rss_item(title: str) -> dict:
         ("Amcor product recalls widen", "product recall"),
         ("Supply shortages hit Sappi", "supply shortage"),
         ("Production delays at EVE Energy", "production delay"),
-        ("US sanctions Jabil", "sanction"),
-        ("Jabil sanctioned by Treasury", "sanction"),
-        ("Jabil hit by cyberattack", "cyber attack"),
-        ("Jabil hit by cyber-attack", "cyber attack"),
-        ("Jabil reports cyber attack", "cyber attack"),
+        ("US sanctions Smoore", "sanction"),
+        ("Smoore sanctioned by Treasury", "sanction"),
+        ("Smoore hit by cyberattack", "cyber attack"),
+        ("Smoore hit by cyber-attack", "cyber attack"),
+        ("Smoore reports cyber attack", "cyber attack"),
         ("Bankruptcies rise across the sector", "bankruptcy"),
         # Labour action, in its usual forms.
         ("Labour strikes at Sappi mill", "labour strike"),
@@ -60,7 +60,7 @@ def test_keywords_match_their_inflections(harvester, text, keyword):
     "text,keyword",
     [
         # Each negation marker used to fire as a substring inside another word.
-        ("Jabil suspends production after explosion", "explosion"),   # "ends"
+        ("Smoore suspends production after explosion", "explosion"),   # "ends"
         ("Infineon extends plant shutdown", "plant shutdown"),         # "ends"
         ("Filipino workers strike at Jabil plant", "workers strike"),   # "no"
         ("Amcor cannot avoid bankruptcy", "bankruptcy"),                # "not"
@@ -100,65 +100,39 @@ def test_the_most_severe_headline_wins(harvester):
     assert headline == "Jabil plant fire halts output in Chihuahua"
 
 
-# A three-letter name shared with a better-known body is the hardest case: the
-# name alone proves nothing, and the namesake makes far more news. No supplier
-# on the list needs "exclude_near" today, so it is exercised on a made-up one:
-# "MPC", a carton converter that shares its initials with the Bank of England's
-# Monetary Policy Committee.
-ACRONYM_IDENTITY = {
-    "names": ["MPC Ltd", "MPC Limited", "Marlow Paper Converters"],
-    "bare": ["MPC"],
-    "context": ["shares", "stock", "profit", "results", "carton", "cartons",
-                "packaging", "mill", "plant", "dividend"],
-    "exclude": ["Monetary Policy Committee", "MPC Capital"],
-    "exclude_near": ["Bank of England", "BoE", "rate", "rates", "vote", "votes",
-                     "voted", "member", "members", "meeting"],
-}
-
-
-@pytest.fixture
-def acronym_supplier(harvester, monkeypatch, tmp_path):
-    """Put the made-up "MPC" on the list, loaded the way real identities are."""
-    path = tmp_path / "suppliers.json"
-    path.write_text(json.dumps({"suppliers": [{"name": "MPC", "news": ACRONYM_IDENTITY}]}))
-    monkeypatch.setitem(harvester.SUPPLIER_NEWS_IDENTITIES, "MPC",
-                        harvester._load_news_identities(path)["MPC"])
-    return "MPC"
+@pytest.mark.parametrize(
+    "headline",
+    [
+        "ITC Q2 results: net profit rises 5%",
+        "ITC shares slump after tax raid",
+        "ITC stock hits record high",
+        "ITC's FMCG arm grows 8%",
+        "ITC’s cigarette volumes rise",
+        "ITC Ltd board approves dividend",
+        "ITC Hotels demerger record date set",
+        "Indian conglomerate ITC to invest in paper plant",
+    ],
+)
+def test_itc_is_matched_in_company_context(harvester, headline):
+    assert harvester.headline_names_supplier(headline, "ITC") is True
 
 
 @pytest.mark.parametrize(
     "headline",
     [
-        "MPC Q2 results: net profit rises 5%",
-        "MPC shares slump after tax raid",
-        "MPC stock hits record high",
-        "MPC's carton arm grows 8%",
-        "MPC’s packaging volumes rise",
-        "MPC Ltd board approves dividend",
-        "Marlow Paper Converters demerger record date set",
-        "Carton maker MPC to invest in paper mill",
+        "US ITC rules against Apple in patent case",
+        "U.S. ITC opens probe into disposable vapes",
+        "International Trade Commission bans imports of e-cigarettes",
+        "Apple wins ITC patent fight with Masimo",
+        "ITC ruling bars Samsung phone imports",
+        "Tariff complaint filed at the ITC",
+        "ITC Holdings to sell transmission assets",
+        # Bare "ITC" with no company context is not enough.
+        "ITC names new chief financial officer",
     ],
 )
-def test_an_acronym_is_matched_in_company_context(harvester, acronym_supplier, headline):
-    assert harvester.headline_names_supplier(headline, acronym_supplier) is True
-
-
-@pytest.mark.parametrize(
-    "headline",
-    [
-        "Bank of England MPC votes to hold rates",
-        "BoE's MPC split over rate cut",
-        "Monetary Policy Committee holds rates at 4%",
-        "Sterling slips after MPC meeting",
-        "MPC member warns on inflation",
-        "Markets await MPC rate decision",
-        "MPC Capital to sell shipping assets",
-        # Bare "MPC" with no company context is not enough.
-        "MPC names new chief financial officer",
-    ],
-)
-def test_an_acronym_is_never_its_namesake(harvester, acronym_supplier, headline):
-    assert harvester.headline_names_supplier(headline, acronym_supplier) is False
+def test_itc_is_never_the_trade_commission(harvester, headline):
+    assert harvester.headline_names_supplier(headline, "ITC") is False
 
 
 def test_a_supplier_without_a_news_identity_keeps_its_screening_terms(harvester):
@@ -172,7 +146,7 @@ def listed_supplier(harvester, monkeypatch):
     def use(name, category, location, ticker, headlines):
         monkeypatch.setattr(harvester, "WATCHLIST_DATA", [{"name": name, "category": category}])
         monkeypatch.setattr(harvester, "SUPPLIER_PROFILES", {
-            name: {"segment": "Packaging and materials", "location": location,
+            name: {"segment": "Combustibles", "location": location,
                    "stock_ticker": ticker, "url": None},
         })
         monkeypatch.setattr(harvester, "GEOPOLITICAL_RISK_MAP", {})
@@ -184,11 +158,9 @@ def listed_supplier(harvester, monkeypatch):
     return use
 
 
-def test_a_namesake_headline_does_not_flag_the_acronym_supplier(listed_supplier, acronym_supplier):
-    """The headline carries a word the vocabulary scores and a context word,
-    and is still the committee's news, not the supplier's."""
-    row = listed_supplier(acronym_supplier, "Printed Packaging", "USA", "MPC",
-                          ["Bank of England MPC member warns of plant fire risk to output"])
+def test_a_trade_commission_headline_does_not_flag_itc(listed_supplier):
+    row = listed_supplier("ITC", "Nicotine", "India", "ITC.NS",
+                          ["US ITC probe into e-cigarette imports sees product recall push"])
     assert row["news_risk"] is False
     assert row["risk_level"] == "LOW"
 
@@ -209,8 +181,8 @@ def test_the_flagged_headline_is_the_one_shown(listed_supplier):
 
 def test_the_unlisted_scan_shares_the_same_vocabulary(harvester, monkeypatch):
     monkeypatch.setattr(harvester, "fetch_google_news_rss",
-                        lambda query, max_results=5: [rss_item("Tenowo workers striking at Hof plant")])
-    _, level, reason = harvester.scan_supplier_news_google("Tenowo", "Germany")
+                        lambda query, max_results=5: [rss_item("Delfort workers striking at Traun mill")])
+    _, level, reason = harvester.scan_supplier_news_google("Delfort", "Austria")
     assert level == "CRITICAL"
     assert "workers strike" in reason
 
@@ -228,11 +200,11 @@ def test_the_unlisted_scan_shares_the_same_vocabulary(harvester, monkeypatch):
         ("Fuji", "Fujifilm raises full-year forecast"),
         ("Porton", "Secret Bases: Porton Down (U.K.) - Grey Dynamics"),
         ("Porton", "UK Defense Ministry Unveils Porton Down Biological Threat Lab"),
-        ("Fuji", "Fuji Rock festival announces first headliners"),
-        ("Porton", "Porton Down scientists called in after chemical spill"),
+        ("CNT", "Centurion price today, CNT to USD live price, marketcap and chart - CoinMarketCap"),
+        ("CNT", "CNT union calls strike at tobacco factory in Seville"),
         ("IP Sun", "'India's IT missed the leap': AI threat after Sun Pharma's big bet"),
         ("Huizhou BYD Electronic", "BYD recalls 100,000 EVs over battery fault"),
-        ("Rosti", "Five places to eat rosti in Zurich"),
+        ("Tae Young Filters", "Taeyoung E&C enters debt workout"),
         ("Rosti", "Swiss rosti recipe for the weekend"),
         ("Weener", "Police investigate fire in Weener town centre"),
     ],
@@ -246,12 +218,12 @@ def test_a_namesake_is_not_the_supplier(harvester, supplier, headline):
     [
         ("Fuji", "Fuji Capsule plant fire halts output in Fujinomiya"),
         ("Fuji", "Fuji to expand seamless capsule line"),
-        ("Porton", "Porton Pharma halts production line after explosion"),
-        ("Porton", "Porton to expand Chongqing CDMO site"),
-        ("Fuji", "Fuji softgel output cut after plant fire"),
+        ("Porton", "Porton Pharma halts nicotine line after explosion"),
+        ("CNT", "CNT nicotine supply disrupted after Siegfried plant fire"),
+        ("CNT", "Contraf-Nicotex-Tobacco files for insolvency"),
         ("IP Sun", "IP-Sun cartonboard mill shutdown"),
         ("Huizhou BYD Electronic", "BYD Electronic shares jump on Apple orders"),
-        ("Rosti", "Rosti Group plant fire"),
+        ("Tae Young Filters", "Tae Young Filters plant fire"),
         ("Rosti", "Rosti closes Gislaved plant"),
         ("Weener", "Weener Plastics opens new dispensing plant"),
     ],
@@ -267,8 +239,8 @@ def test_the_search_asks_for_the_supplier_by_its_identifying_names(harvester, mo
     harvester.scan_supplier_news_google("Porton", "China")
     assert '"Porton Pharma"' in asked[0]
     # A supplier without a news block is searched by its watchlist name.
-    harvester.scan_supplier_news_google("Tenowo", "Germany")
-    assert asked[1].startswith('("Tenowo")')
+    harvester.scan_supplier_news_google("Delfort", "Austria")
+    assert asked[1].startswith('("Delfort")')
 
 
 def test_only_headlines_about_the_supplier_are_stored(harvester, monkeypatch):
@@ -319,35 +291,34 @@ def test_a_misspelt_news_key_is_refused(harvester, tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# 3. Investor content in a listed supplier's feed
+# 3. Peers
 # ---------------------------------------------------------------------------
 
-# The shapes a ticker's news feed serves between real stories: listicles,
-# valuation columns and stock-picking questions. None of them reports an event.
-INVESTOR_CLICKBAIT = [
-    "Amcor Following Cash Flow And Buyback Hopes While Fair Value Stays Higher",
-    "3 Reasons Growth Investors Will Love Texas Instruments (TXN)",
-    "Are Investors Undervaluing Graphic Packaging (GPK) Right Now?",
-    "European Dividend Stocks Featuring Stora Enso And Two More Top Picks",
-    # The kind that reads like a risk signal and is not one.
-    "Eastman Chemical (EMN) Faces Lawsuit Pressure, Is The Upside Already Priced In?",
-    "Infineon Stock Price Prediction 2027",
-    "Should You Buy Texas Instruments Before Earnings?",
+# The four peer headlines on the board on 28 September, all investor content.
+LIVE_PEER_CLICKBAIT = [
+    "British American Tobacco Following Cash Flow And Buyback Hopes While Fair Value Stays Higher",
+    "3 Reasons Growth Investors Will Love Philip Morris (PM)",
+    "Are Investors Undervaluing Imperial Tobacco Group (IMBBY) Right Now?",
+    "Asian Dividend Stocks Featuring Japan Tobacco And Two More Top Picks",
+    # And the one that held the peers pillar RED for days in August.
+    "Philip Morris International (PM) Faces Brazil Lawsuit Pressure, Is The Upside Already Priced In?",
+    "Philip Morris Stock Price Prediction 2027",
+    "Should You Buy Japan Tobacco Before Earnings?",
 ]
 
-# What Yahoo's search endpoint adds: its own valuation columns and head-to-heads
-# (see fetch_listing_news).
+# What Yahoo's search endpoint served on 29 September, once it became the
+# news source (see fetch_listing_news).
 SEARCH_CLICKBAIT = [
-    "Is Eastman Chemical (EMN) Fully Valued Following Its Dividend Rise?",
-    "Amcor (AMCR) Stock Looks About Right At Current Levels",
-    "TXN vs. IFX: Which Chip Maker Has the Better Growth Story?",
+    "Is Philip Morris International (PM) Fully Valued Following Its Dividend Rise And Smoke Free Shift?",
+    "Philip Morris International (PM) Stock Looks About Right At Current Levels",
+    "MO vs. PM: Which Tobacco Giant Has the Better Growth Story?",
     "Jabil (JBL) Stock Trades At a Discount Following Its 448% Run",
     "Stora Enso Oyj's Dividend Analysis",
     "Should Value Investors Buy Sappi (SPPJY) Stock?",
 ]
 
 
-@pytest.mark.parametrize("headline", INVESTOR_CLICKBAIT + SEARCH_CLICKBAIT)
+@pytest.mark.parametrize("headline", LIVE_PEER_CLICKBAIT + SEARCH_CLICKBAIT)
 def test_investor_content_is_recognised(harvester, headline):
     assert harvester.is_investor_clickbait(headline) is True
 
@@ -355,11 +326,11 @@ def test_investor_content_is_recognised(harvester, headline):
 @pytest.mark.parametrize(
     "headline",
     [
-        "Jabil to cut 500 jobs at Hungarian plant",
-        "Stora Enso profit falls on weaker board volumes",
-        "Eastman raises prices for specialty plastics in Europe",
-        "Infineon Maintains 2026 Outlook",
-        "Infineon cutting thousands of jobs in Germany and Austria",
+        "Philip Morris to cut 500 jobs at Dutch plant",
+        "Imperial Brands profit falls on weaker UK volumes",
+        "Japan Tobacco raises cigarette prices in Russia",
+        "British American Tobacco Maintains 2026 Outlook",
+        "Imperial Brands cutting thousands of jobs in U.S. and Europe",
         "Amcor Names Tom Long as Chairman",
     ],
 )
@@ -368,45 +339,102 @@ def test_news_is_not_mistaken_for_investor_content(harvester, headline):
 
 
 @pytest.mark.parametrize(
-    "headline",
+    "headline,expected",
     [
-        # A stock column that borrows the words of a supply event.
-        "Jabil (JBL) Faces Plant Fire Fallout, Is The Upside Already Priced In?",
-        "Should You Buy Jabil After The Product Recall?",
-        "Is It Too Late To Buy Jabil Now Its CEO Resigns?",
-        "Jabil Stock Price Prediction After Mass Layoffs",
+        # Routine litigation is context, not a risk signal...
+        ("Philip Morris faces lawsuit over IQOS marketing", "LOW"),
+        ("Regulators open investigation into heated tobacco claims", "MEDIUM"),
+        ("Imperial Brands named in investigation of distributor", "LOW"),
+        # ...and never CRITICAL, even when material.
+        ("Philip Morris hit with $2bn damages verdict in lawsuit", "MEDIUM"),
+        ("Imperial Brands under criminal investigation in Spain", "MEDIUM"),
+        # The rest of the vocabulary is unchanged.
+        ("Philip Morris recalls IQOS devices over overheating", "CRITICAL"),
+        ("Imperial Brands issues profit warning", "MEDIUM"),
     ],
 )
-def test_investor_content_never_flags_a_listed_supplier(harvester, listed_supplier, headline):
-    # On its words alone the headline would have been scored...
-    assert harvester.classify_supply_headline(headline, "Jabil")[0] != "LOW"
-    # ...but a column about the share price is not a report of the event.
-    row = listed_supplier("Jabil", "Mechanical", "USA", "JBL", [headline])
-    assert row["news_risk"] is False
-    assert row["risk_level"] == "LOW"
-    assert row["news_items"] == []
+def test_litigation_needs_materiality_and_stays_below_critical(harvester, headline, expected):
+    level, _ = harvester.score_peer_headline(headline)
+    assert level == expected
 
 
-def test_real_news_is_kept_when_investor_content_surrounds_it(listed_supplier):
-    row = listed_supplier("Jabil", "Mechanical", "USA", "JBL", [
-        "3 Reasons Growth Investors Will Love Jabil (JBL)",
-        "Jabil opens new plant in Croatia",
-        "Jabil plant fire halts output in Chihuahua",
-        "Jabil (JBL) Stock Trades At a Discount Following Its 448% Run",
+def test_the_most_material_headline_is_picked(harvester):
+    headline, level = harvester.pick_peer_headline([
+        "3 Reasons Growth Investors Will Love Philip Morris (PM)",
+        "Philip Morris opens new plant in Greece",
+        "Philip Morris issues profit warning on Asian demand",
     ])
-    assert row["risk_level"] == "CRITICAL"
-    assert row["news_items"][0]["headline"] == "Jabil plant fire halts output in Chihuahua"
-    shown = [item["headline"] for item in row["news_items"]]
-    assert not any("Investors" in h or "Discount" in h for h in shown)
+    assert headline == "Philip Morris issues profit warning on Asian demand"
+    assert level == "MEDIUM"
 
 
-def test_only_investor_content_means_no_headline(listed_supplier):
-    feed = [h for h in INVESTOR_CLICKBAIT + SEARCH_CLICKBAIT if "Amcor" in h]
-    assert len(feed) == 2
-    row = listed_supplier("AMCOR", "Printed Packaging", "Switzerland", "AMCR", feed)
-    assert row["news_items"] == []
-    assert row["news_risk"] is False
-    assert row["risk_level"] == "LOW"
+def test_only_investor_content_means_no_headline(harvester):
+    assert harvester.pick_peer_headline(LIVE_PEER_CLICKBAIT) == (None, "LOW")
+
+
+def test_the_peer_card_carries_no_placeholder_headline(harvester, monkeypatch):
+    """With nothing but investor content in the feed, latest_headline is
+    None and the Brazil lawsuit column no longer turns the pillar RED."""
+    class NoWait:
+        def wait_if_needed(self):
+            pass
+
+    calls = []
+
+    def reading(symbol, **kwargs):
+        calls.append((symbol, kwargs))
+        return {"daily_change_pct": 0.2, "current_price": 50.0,
+                "headlines": list(LIVE_PEER_CLICKBAIT), "daily_sigma_pct": 1.5}
+
+    monkeypatch.setattr(harvester, "rate_limiter", NoWait())
+    monkeypatch.setattr(harvester, "yfinance_circuit_breaker", harvester.CircuitBreaker())
+    monkeypatch.setattr(harvester, "fetch_price_reading", reading)
+    monkeypatch.setattr(harvester, "fetch_sec_filings_for_peer", lambda name: {
+        "status": "skipped", "reason": "Not US-listed, so there are no SEC filings to scan",
+        "filings": [], "red_signals": 0, "amber_signals": 0,
+    })
+
+    peers = harvester.fetch_peer_group()
+
+    assert [p["latest_headline"] for p in peers] == [None] * len(peers)
+    assert all(p["risk_level"] == "LOW" for p in peers)
+    assert harvester.fetch_peers_overview(peers)["rag_score"] == "GREEN"
+    # One news fetch per peer, searched by its name when the ticker is quiet.
+    assert [(symbol, kwargs["news_names"], kwargs["news_limit"]) for symbol, kwargs in calls] == [
+        (peer["ticker"], [peer["name"]], 10) for peer in harvester.PEERS_CONFIG
+    ]
+
+
+def _earnings_filing(filed: str) -> dict:
+    return {
+        "title": "8-K - Current report",
+        "summary": f"<b>Filed:</b> {filed} <b>AccNo:</b> 0001413329-26-000001 <b>Size:</b> 1 MB"
+                   "<br>Item 2.02: Results of Operations and Financial Condition",
+        "published": f"{filed}T06:05:00-04:00",
+    }
+
+
+@pytest.mark.parametrize(
+    "filed,quarter",
+    [("2026-07-22", "Q2 2026"), ("2026-10-21", "Q3 2026"),
+     ("2026-02-05", "Q4 2025"), ("2026-04-23", "Q1 2026")],
+)
+def test_the_earnings_quarter_comes_from_the_filing(harvester, filed, quarter):
+    summary = harvester.generate_peer_summary(
+        "Philip Morris Int.",
+        {"status": "success", "filings": [_earnings_filing(filed)], "red_signals": 0, "amber_signals": 0},
+    )
+    assert f"{quarter} results reported" in summary
+    assert "Q3 earnings" not in summary or quarter == "Q3 2026"
+
+
+def test_british_american_tobacco_is_not_called_unlisted(harvester):
+    filings = harvester.fetch_sec_filings_for_peer("British American Tobacco")
+    summary = harvester.generate_peer_summary("British American Tobacco", filings)
+    assert "NYSE-listed as BTI" in summary
+    assert "not US-listed" not in summary.lower()
+    # Nothing reads non-US filings, so the summary no longer claims to.
+    assert "international filings" not in summary
 
 
 # ---------------------------------------------------------------------------
@@ -449,9 +477,9 @@ def test_a_country_on_the_receiving_end_is_escalated(harvester, monkeypatch, tit
 
 @pytest.fixture
 def china_supplier(harvester, monkeypatch):
-    monkeypatch.setattr(harvester, "WATCHLIST_DATA", [{"name": "EVE Energy", "category": "Batteries"}])
+    monkeypatch.setattr(harvester, "WATCHLIST_DATA", [{"name": "Smoore", "category": "EMS"}])
     monkeypatch.setattr(harvester, "SUPPLIER_PROFILES", {
-        "EVE Energy": {"segment": "Electronics and devices", "location": "China", "stock_ticker": "300014.SZ", "url": None},
+        "Smoore": {"segment": "Combustibles", "location": "China", "stock_ticker": "6969.HK", "url": None},
     })
     monkeypatch.setattr(harvester, "GEOPOLITICAL_RISK_MAP", {
         "China": {"level": "MEDIUM", "reason": "US-China trade war"},
@@ -529,7 +557,7 @@ def test_status_flips_are_not_collapsed(harvester):
 
 def test_this_cycle_is_dated_too(harvester):
     now = datetime(2026, 9, 28, 12, 14, 18, tzinfo=timezone.utc)
-    entry = logged(now.isoformat(), "supplier_risk", "Jabil: MEDIUM → HIGH", "Jabil", "up")
+    entry = logged(now.isoformat(), "supplier_risk", "Smoore: MEDIUM → HIGH", "Smoore", "up")
     this_cycle, previous = harvester.summary_change_entries([entry], [entry], now)
     assert this_cycle[0]["hours_ago"] == 0.0
     assert previous == []
@@ -561,17 +589,17 @@ def test_the_prompt_treats_the_data_as_data(harvester):
 
 
 def test_driven_by_is_empty_on_a_green_board(harvester):
-    all_green = {"macro": "GREEN", "suppliers": "GREEN", "world": "GREEN"}
+    all_green = {"macro": "GREEN", "peers": "GREEN", "suppliers": "GREEN"}
     assert harvester.rag_drivers(all_green, "GREEN") == []
-    mixed = {"macro": "GREEN", "suppliers": "AMBER", "world": "AMBER"}
-    assert harvester.rag_drivers(mixed, "AMBER") == ["suppliers", "world"]
+    mixed = {"macro": "GREEN", "peers": "AMBER", "suppliers": "AMBER"}
+    assert harvester.rag_drivers(mixed, "AMBER") == ["peers", "suppliers"]
 
 
 def test_a_recovery_no_longer_credits_every_pillar(harvester):
     changes = harvester.compute_changes(
         {"overall_rag": {"score": "AMBER", "pillar_scores": {}}, "suppliers": {"suppliers": []},
-         "macro_economy": {}, "change_log": []},
-        {"suppliers": []}, {}, {},
+         "peer_group": [], "macro_economy": {}, "change_log": []},
+        {"suppliers": []}, [], {}, {},
         {"score": "GREEN", "driven_by": []}, "2026-09-21T17:22:04+00:00",
     )
     assert changes[0]["headline"] == "Overall status AMBER → GREEN"
@@ -608,7 +636,7 @@ def fake_anthropic(monkeypatch):
 def _summary(harvester, changes=None, log=None):
     return harvester.generate_executive_summary(
         {"score": "GREEN", "driven_by": [], "pillar_scores": {}}, {},
-        {"suppliers": []}, {"regions": {}}, changes_this_cycle=changes or [], change_log=log or [],
+        {"suppliers": []}, [], {"regions": {}}, changes_this_cycle=changes or [], change_log=log or [],
     )
 
 
@@ -679,8 +707,8 @@ def test_telegram_gets_escaped_html(digest):
     assert "&lt;b&gt;today&lt;/b&gt;" in brief.telegram
     # Content characters are no longer deleted to dodge the parser.
     entries = [{"at": datetime.now(timezone.utc).isoformat(), "kind": "supplier_risk",
-                "direction": "up", "entity": "IP Sun", "headline": "IP_Sun: 5*3 → CRITICAL"}]
-    assert "IP_Sun: 5*3 → CRITICAL" in digest.render_brief(_snapshot(entries), entries, "daily").telegram
+                "direction": "up", "entity": "SWM (Mativ)", "headline": "SWM_Mativ: 5*3 → CRITICAL"}]
+    assert "SWM_Mativ: 5*3 → CRITICAL" in digest.render_brief(_snapshot(entries), entries, "daily").telegram
 
 
 def test_each_channel_receives_its_own_rendering(digest, monkeypatch):
@@ -725,10 +753,10 @@ def test_truncation_never_splits_an_entity_or_a_tag(digest):
     [
         # A new sanctions match on a supplier already elevated for something
         # else: its level holds, so the log records a supplier_signal.
-        ("supplier_signal", "up", "Jabil: OFAC sanctions match", True),
-        ("supplier_signal", "up", "Jabil: CISA cyber vulnerability, OFAC sanctions match", True),
+        ("supplier_signal", "up", "Smoore: OFAC sanctions match", True),
+        ("supplier_signal", "up", "Smoore: CISA cyber vulnerability, OFAC sanctions match", True),
         ("supplier_signal", "up", "Jabil: CISA cyber vulnerability", False),
-        ("supplier_signal", "down", "Jabil: OFAC sanctions match cleared", False),
+        ("supplier_signal", "down", "Smoore: OFAC sanctions match cleared", False),
     ],
 )
 def test_a_new_sanctions_match_always_pages(digest, kind, direction, headline, expected):
@@ -803,8 +831,8 @@ def test_a_carried_reading_loses_its_unsafe_links(harvester):
 def test_a_supplier_link_must_be_http_too(harvester, tmp_path):
     path = tmp_path / "suppliers.json"
     path.write_text(json.dumps({"suppliers": [
-        {"name": "Acme", "category": "Mechanical", "location": "Germany", "url": "javascript:alert(1)"},
-        {"name": "Beta", "category": "Mechanical", "location": "Germany", "url": "https://beta.example"},
+        {"name": "Acme", "category": "Nicotine", "location": "Germany", "url": "javascript:alert(1)"},
+        {"name": "Beta", "category": "Nicotine", "location": "Germany", "url": "https://beta.example"},
     ]}))
     _, profiles, _ = harvester._load_watchlist(path)
     assert profiles["Acme"]["url"] is None
@@ -818,23 +846,23 @@ def test_a_supplier_link_must_be_http_too(harvester, tmp_path):
 @pytest.mark.parametrize(
     "supplier,headline,keyword",
     [
-        ("Jabil", "US sanctions Jabil over exports to Iran", "sanction"),
-        ("Jabil", "Treasury imposes sanctions on Jabil", "sanction"),
-        ("EVE Energy", "New US sanctions on Jabil and EVE Energy", "sanction"),
-        ("Jabil", "Treasury sanctions contract manufacturer Jabil", "sanction"),
-        ("Jabil", "New US sanctions target Jabil", "sanction"),
-        ("Jabil", "Jabil sanctioned by US Treasury", "sanction"),
-        ("Jabil", "Jabil has been sanctioned over Iran links", "sanction"),
-        ("Jabil", "Jabil hit with US sanctions", "sanction"),
+        ("Smoore", "US sanctions Smoore over vape exports to Iran", "sanction"),
+        ("Smoore", "Treasury imposes sanctions on Smoore", "sanction"),
+        ("EVE Energy", "New US sanctions on Smoore and EVE Energy", "sanction"),
+        ("Smoore", "Treasury sanctions vape maker Smoore", "sanction"),
+        ("Smoore", "New US sanctions target Smoore", "sanction"),
+        ("Smoore", "Smoore sanctioned by US Treasury", "sanction"),
+        ("Smoore", "Smoore has been sanctioned over Iran links", "sanction"),
+        ("Smoore", "Smoore hit with US sanctions", "sanction"),
         ("EVE Energy", "EVE Energy was hit by an EU import ban", "import ban"),
         ("EVE Energy", "US import ban on EVE Energy batteries takes effect", "import ban"),
-        ("Jabil", "Embargo on Jabil devices announced", "embargo"),
-        ("Jabil", "US adds Jabil to entity list", "entity list"),
-        ("Jabil", "Jabil added to the US entity list", "entity list"),
-        ("Jabil", "Jabil added to UFLPA list", "entity list"),
-        ("Jabil", "US blacklists Jabil", "blacklist"),
-        ("Jabil", "Jabil blacklisted by Commerce Department", "blacklist"),
-        ("Jabil", "US bans Jabil devices", "ban"),
+        ("Smoore", "Embargo on Smoore devices announced", "embargo"),
+        ("Smoore", "US adds Smoore to entity list", "entity list"),
+        ("Smoore", "Smoore added to the US entity list", "entity list"),
+        ("Smoore", "Smoore added to UFLPA list", "entity list"),
+        ("Smoore", "US blacklists Smoore", "blacklist"),
+        ("Smoore", "Smoore blacklisted by Commerce Department", "blacklist"),
+        ("Smoore", "US bans Smoore vapes", "ban"),
     ],
 )
 def test_a_measure_aimed_at_the_supplier_is_critical(harvester, supplier, headline, keyword):
@@ -845,16 +873,16 @@ def test_a_measure_aimed_at_the_supplier_is_critical(harvester, supplier, headli
     "supplier,headline,expected",
     [
         # The supplier comments on, or is near, a measure aimed elsewhere.
-        ("Jabil", "Jabil says US sanctions on Mexico won't hurt sales", "LOW"),
-        ("Jabil", "Sanctions on Mexico could hit Jabil", "LOW"),
-        ("Jabil", "US sanctions hit Jabil's rivals", "LOW"),
-        ("Jabil", "Jabil rival hit by sanctions", "LOW"),
-        ("Jabil", "Jabil's supplier sanctioned", "LOW"),
-        ("Jabil", "Jabil shares rise as sanctions fears ease", "LOW"),
+        ("Smoore", "Smoore says US sanctions on China won't hurt vape sales", "LOW"),
+        ("Smoore", "Sanctions on China could hit Smoore", "LOW"),
+        ("Smoore", "US sanctions hit Smoore's rivals", "LOW"),
+        ("Smoore", "Smoore rival hit by sanctions", "LOW"),
+        ("Smoore", "Smoore's supplier sanctioned", "LOW"),
+        ("Smoore", "Smoore shares rise as sanctions fears ease", "LOW"),
         ("EVE Energy", "EVE Energy says EU import ban on Chinese batteries won't hurt", "LOW"),
-        ("Jabil", "US denies sanctions on Jabil", "LOW"),
+        ("Smoore", "US denies sanctions on Smoore", "LOW"),
         # A real supply effect is still scored, by its own words.
-        ("Jabil", "Jabil warns of supply disruption from US sanctions on Mexico", "MEDIUM"),
+        ("Smoore", "Smoore warns of supply disruption from US sanctions on China", "MEDIUM"),
     ],
 )
 def test_a_measure_aimed_elsewhere_is_not_a_supplier_event(harvester, supplier, headline, expected):
@@ -862,30 +890,30 @@ def test_a_measure_aimed_elsewhere_is_not_a_supplier_event(harvester, supplier, 
 
 
 def test_without_a_supplier_a_measure_never_counts(harvester):
-    assert harvester.classify_supply_headline("US sanctions Jabil over exports") == ("LOW", None)
+    assert harvester.classify_supply_headline("US sanctions Smoore over vape exports") == ("LOW", None)
 
 
 def test_the_board_stays_calm_when_a_supplier_comments_on_sanctions(listed_supplier):
-    row = listed_supplier("Jabil", "Mechanical", "USA", "JBL",
-                          ["Jabil says US sanctions on Mexico won't hurt sales"])
+    row = listed_supplier("Smoore", "EMS", "China", "6969.HK",
+                          ["Smoore says US sanctions on China won't hurt vape sales"])
     assert row["risk_level"] == "LOW"
     assert row["news_risk"] is False
 
 
 def test_a_sanctioned_supplier_is_critical_end_to_end(listed_supplier):
-    row = listed_supplier("Jabil", "Mechanical", "USA", "JBL",
-                          ["US sanctions Jabil over exports to Iran"])
+    row = listed_supplier("Smoore", "EMS", "China", "6969.HK",
+                          ["US sanctions Smoore over vape exports to Iran"])
     assert row["risk_level"] == "CRITICAL"
     assert row["news_items"][0]["keyword"] == "sanction"
 
 
 def test_the_unlisted_scan_is_target_aware_too(harvester, monkeypatch):
     monkeypatch.setattr(harvester, "fetch_google_news_rss", lambda query, max_results=5: [
-        rss_item("Daicel says sanctions on Russia won't affect resin supply")])
-    assert harvester.scan_supplier_news_google("Daicel", "Japan")[1] == "LOW"
+        rss_item("CNT says sanctions on Russia won't affect nicotine supply")])
+    assert harvester.scan_supplier_news_google("CNT", "Switzerland")[1] == "LOW"
     monkeypatch.setattr(harvester, "fetch_google_news_rss", lambda query, max_results=5: [
-        rss_item("US sanctions on Daicel chemical exports")])
-    assert harvester.scan_supplier_news_google("Daicel", "Japan")[1] == "CRITICAL"
+        rss_item("US sanctions on CNT nicotine exports")])
+    assert harvester.scan_supplier_news_google("CNT", "Switzerland")[1] == "CRITICAL"
 
 
 # ---------------------------------------------------------------------------

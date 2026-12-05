@@ -26,6 +26,7 @@ interface IntelData {
   version?: string;
   status?: OverallStatus;
   macro?: { status?: string; rag_score?: string };
+  peers?: { status?: string; rag_score?: string };
   suppliers?: { status?: string; rag_score?: string };
   health?: {
     errors_count?: number;
@@ -46,6 +47,7 @@ interface HealthResponse {
   };
   pillars: {
     macro: string;
+    peers: string;
     suppliers: string;
   };
   health?: {
@@ -91,6 +93,7 @@ export async function GET() {
       },
       pillars: {
         macro: typedIntel.macro?.status || 'unknown',
+        peers: typedIntel.peers?.status || 'unknown',
         suppliers: typedIntel.suppliers?.status || 'unknown',
       },
     };

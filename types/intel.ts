@@ -13,6 +13,7 @@ export type RAGScore = 'RED' | 'AMBER' | 'GREEN' | 'UNKNOWN';
 export type Status = 'success' | 'degraded' | 'error' | 'partial' | 'skipped' | 'fallback';
 export type OverallStatus = 'healthy' | 'partial' | 'degraded' | 'fallback';
 export type RiskLevel = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+export type Sentiment = 'Positive' | 'Negative' | 'Neutral' | 'N/A';
 export type Trend = 'Growing' | 'Declining' | 'Stable' | 'Strengthening' | 'Weakening' | 'Improving' | 'Volatile' | 'N/A';
 export type Exposure = 'Critical' | 'High' | 'Medium';
 
@@ -79,6 +80,43 @@ export interface MacroEconomy {
 }
 
 // ============================================================================
+// Peers Data Types
+// ============================================================================
+
+// Pillar-2 rollup only — see PeerGroupItem for per-company data.
+// (Previously this pillar carried its own `peers: Peer[]` array,
+// independently fetched over a differently-named copy of the same 4
+// companies as peer_group; that's now consolidated into peer_group.)
+export interface PeersData {
+  status: Status;
+  rag_score: RAGScore;
+  total_peers: number;
+  total_red_signals: number;
+  total_amber_signals: number;
+  last_fetched: string;
+}
+
+export interface PeerGroupItem {
+  name: string;
+  ticker: string;
+  region: string;
+  sentiment: Sentiment;
+  latest_headline: string;
+  stock_move: string;
+  current_price: number | null;
+  daily_change_pct: number | null;
+  daily_sigma_pct?: number | null;
+  price_as_of?: string | null;
+  risk_level: RiskLevel;
+  last_signal: string;
+  news_risk?: boolean;
+  stock_risk?: boolean;
+  sec_red_signals?: number;
+  sec_amber_signals?: number;
+  summary?: string;
+}
+
+// ============================================================================
 // Supplier Data Types
 // ============================================================================
 
@@ -124,12 +162,12 @@ export interface Supplier {
   /** Highest level from any layer, including the standing country floor. */
   risk_level: RiskLevel;
   /** Level from what actually happened, with the country floor excluded.
-   *  Many watchlist suppliers sit in countries carrying a floor, so showing
-   *  only risk_level left a large part of the board permanently amber. */
+   *  Nine of twenty-four suppliers sit in countries carrying a floor, so
+   *  showing only risk_level made a third of the board permanently amber. */
   event_risk_level?: RiskLevel;
   last_signal: string;
   counts_toward_rag?: boolean;
-  exposure_tier: Exposure;
+  bat_exposure: Exposure;
   segment: string;
   /** Country of the site that supplies the company — where a strike or border
    *  closure would actually bite. Not necessarily the legal headquarters. */
@@ -198,6 +236,7 @@ export interface HarvestStats {
 export interface HealthStatus {
   pillars: {
     macro: Status;
+    peers: Status;
     suppliers: Status;
   };
   errors_count: number;
@@ -210,6 +249,7 @@ export interface OverallRag {
   driven_by: string[];
   pillar_scores: {
     macro: RAGScore;
+    peers: RAGScore;
     suppliers: RAGScore;
   };
 }
@@ -223,6 +263,7 @@ export type ChangeKind =
   | 'supplier_signal'
   | 'supplier_added'
   | 'supplier_removed'
+  | 'peer_risk'
   | 'macro_trend'
   | 'price_move';
 
@@ -243,6 +284,7 @@ export interface ChangeLogEntry {
 export interface RagHistoryEntry {
   timestamp: string;
   macro: RAGScore;
+  peers: RAGScore;
   suppliers: RAGScore;
   overall: RAGScore;
 }
@@ -357,8 +399,10 @@ export interface IntelSnapshot {
   rag_history?: RagHistoryEntry[];
   change_log?: ChangeLogEntry[];
   macro: MacroData;
+  peers: PeersData;
   suppliers: SuppliersData;
   macro_economy: MacroEconomy;
+  peer_group: PeerGroupItem[];
   // Experimental — independent GDELT signal, not wired into RAG scoring.
   // See app/geopolitical/page.tsx.
   geopolitical_intel?: {

@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import type { WorldSignalItem } from '../../../types/extras';
 import BriefSection from './BriefSection';
-import { severityTone } from './buildBrief';
+import { neutralBuyer, severityTone } from './buildBrief';
 import type { WorldSignalsView } from './buildBrief';
 import { formatDay } from './time';
 
@@ -97,7 +97,7 @@ export default function WorldSignalsSection({ view, supplierNames }: WorldSignal
                           )}
                         </span>
                       </div>
-                      {item.headline && <p className="mt-0.5 pl-4 text-xs text-gray-600">{item.headline}</p>}
+                      {item.headline && <p className="mt-0.5 pl-4 text-xs text-gray-600">{neutralBuyer(item.headline)}</p>}
                       {(affected.length > 0 || item.as_of) && (
                         <p className="mt-0.5 pl-4 text-xs text-gray-500">
                           {affected.length > 0 && (

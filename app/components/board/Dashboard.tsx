@@ -8,6 +8,7 @@ import type {
   IntelSnapshot,
   RAGScore as RAGScoreType,
   Supplier,
+  PeerGroupItem,
   ChangeLogEntry,
   MacroEconomyRegion,
   RagHistoryEntry,
@@ -451,8 +452,10 @@ export default function Dashboard({ mapSlot }: { mapSlot?: React.ReactNode }) {
   });
 
   const macro = typedIntel?.macro || {} as IntelSnapshot['macro'];
+  const peers = typedIntel?.peers || {} as IntelSnapshot['peers'];
   const suppliers = typedIntel?.suppliers || {} as IntelSnapshot['suppliers'];
   const macroEconomy = typedIntel?.macro_economy || {} as IntelSnapshot['macro_economy'];
+  const peerGroup = typedIntel?.peer_group || [] as PeerGroupItem[];
 
   // Group suppliers by category
   const suppliersByCategory: { [key: string]: Supplier[] } = {};
@@ -480,6 +483,9 @@ export default function Dashboard({ mapSlot }: { mapSlot?: React.ReactNode }) {
   suppliersList
     .filter((s) => eventLevel(s) === 'CRITICAL' && !s.sanctions_hit)
     .forEach((s) => actionItems.push({ label: `${s.name}: ${s.last_signal}`, href: `/details/${encodeURIComponent(s.name)}` }));
+  peerGroup
+    .filter((p) => p.risk_level === 'CRITICAL')
+    .forEach((p) => actionItems.push({ label: `${p.name}: ${p.last_signal}`, href: `/details/${encodeURIComponent(p.name)}` }));
   if (actionItems.length < 3) {
     suppliersList
       .filter((s) => eventLevel(s) === 'HIGH')
@@ -505,7 +511,7 @@ export default function Dashboard({ mapSlot }: { mapSlot?: React.ReactNode }) {
             <div>
               <h1 className="text-2xl sm:text-3xl font-bold">Global Supply Chain Watchtower</h1>
               <p className="text-blue-100 mt-2 text-sm sm:text-base max-w-2xl">
-                What changed, where the supply base is thin and what to do about it, for a sample watchlist of {suppliersList.length} suppliers, from public data every six hours.
+                What changed, where the supply base is thin and what to do about it, for a 24-supplier watchlist, from public data every six hours.
               </p>
             </div>
             <div className="flex flex-col sm:items-end gap-3">
@@ -518,6 +524,7 @@ export default function Dashboard({ mapSlot }: { mapSlot?: React.ReactNode }) {
                   <div className="flex items-center gap-2" title="Data Source Health">
                     <span className="text-xs text-blue-200 mr-1">Health:</span>
                     <HealthIndicator status={macro?.status || 'unknown'} />
+                    <HealthIndicator status={peers?.status || 'unknown'} />
                     <HealthIndicator status={suppliers?.status || 'unknown'} />
                   </div>
                 )}
@@ -595,7 +602,7 @@ export default function Dashboard({ mapSlot }: { mapSlot?: React.ReactNode }) {
         <ChangeFeed entries={typedIntel?.change_log ?? []} />
 
         {/* Overall Status Rollup — single "should I worry today" answer,
-            derived from the worst of the pillar RAG scores below */}
+            derived from the worst of the three pillar RAG scores below */}
         {typedIntel?.overall_rag && (
           <div className={`mb-8 rounded-xl border-2 p-6 flex flex-wrap items-center justify-between gap-4 ${
             typedIntel.overall_rag.score === 'RED' ? 'bg-red-50 border-red-300' :
@@ -684,9 +691,9 @@ export default function Dashboard({ mapSlot }: { mapSlot?: React.ReactNode }) {
           </div>
         )}
 
-        {/* Core pillars overview, plus the world-signals card once the
+        {/* Three Core Pillars Overview, plus the world-signals card once the
             harvest carries it */}
-        <div className={`grid grid-cols-1 gap-6 mb-8 ${typedIntel.world_signals && worldSignalsAnswered(typedIntel.world_signals) ? 'md:grid-cols-3' : 'md:grid-cols-2'}`}>
+        <div className={`grid grid-cols-1 gap-6 mb-8 ${typedIntel.world_signals && worldSignalsAnswered(typedIntel.world_signals) ? 'md:grid-cols-2 xl:grid-cols-4' : 'md:grid-cols-3'}`}>
           {/* PILLAR 1: MACRO OVERVIEW */}
           <div className={`bg-white p-6 rounded-xl shadow-sm border-t-4 ${getRAGColor(macro?.rag_score)}`}>
             <div className="flex justify-between items-start mb-4">
@@ -733,7 +740,44 @@ export default function Dashboard({ mapSlot }: { mapSlot?: React.ReactNode }) {
             )}
           </div>
 
-          {/* PILLAR 2: SUPPLIER WATCHLIST */}
+          {/* PILLAR 2: PEERS & COMPETITORS */}
+          <div className={`bg-white p-6 rounded-xl shadow-sm border-t-4 ${getRAGColor(peers?.rag_score)}`}>
+            <div className="flex justify-between items-start mb-4">
+              <h2 className="text-gray-500 font-semibold uppercase text-xs tracking-wider">Peers & Competitors</h2>
+              <span className={`px-2 py-1 rounded text-xs font-bold ${
+                peers?.rag_score === 'RED' ? 'bg-red-100 text-red-800' :
+                peers?.rag_score === 'AMBER' ? 'bg-amber-100 text-amber-800' :
+                peers?.rag_score === 'GREEN' ? 'bg-green-100 text-green-800' :
+                'bg-gray-100 text-gray-800'
+              }`}>
+                {getRAGLabel(peers?.rag_score)}
+              </span>
+            </div>
+            <DegradedNote status={peers?.status} />
+            {peers?.status && peers.status !== 'error' && (
+              <div className="space-y-2 text-sm">
+                <div className="text-2xl font-bold text-gray-900">{peers?.total_peers || 0}</div>
+                <div className="text-gray-600">Companies tracked</div>
+                {peers?.total_red_signals > 0 && (
+                  <div className="text-red-600 font-semibold text-xs">🔴 {peers.total_red_signals} Distress</div>
+                )}
+                {/* Item 5.02 filings are officer/director departures — a
+                    planned retirement files the same item code as a
+                    scandal-driven exit, and the filing itself does not say
+                    which. The harvester deliberately does not treat these as
+                    risk (see fetch_peer_group), so labelling them "Warning"
+                    here contradicted the pillar's own GREEN badge. */}
+                {peers?.total_amber_signals > 0 && (
+                  <div className="text-gray-500 text-xs">
+                    📄 {peers.total_amber_signals} leadership-change filing{peers.total_amber_signals > 1 ? 's' : ''}
+                    <span className="block text-gray-400">context only, not a risk signal</span>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* PILLAR 3: SUPPLIER WATCHLIST */}
           <div className={`bg-white p-6 rounded-xl shadow-sm border-t-4 ${getRAGColor(suppliers?.rag_score)}`}>
             <div className="flex justify-between items-start mb-4">
               <h2 className="text-gray-500 font-semibold uppercase text-xs tracking-wider">Supplier Watchlist</h2>
@@ -832,7 +876,7 @@ export default function Dashboard({ mapSlot }: { mapSlot?: React.ReactNode }) {
             )}
           </div>
 
-          {/* PILLAR 3: WORLD — routes, inputs and hazards */}
+          {/* PILLAR 4: WORLD — routes, inputs and hazards */}
           {typedIntel.world_signals && worldSignalsAnswered(typedIntel.world_signals) && (
             <a href="#world-heading" className={`bg-white p-6 rounded-xl shadow-sm border-t-4 block hover:bg-slate-50 ${
               typedIntel.world_signals.level === 'severe' ? 'border-red-500' :
@@ -883,6 +927,77 @@ export default function Dashboard({ mapSlot }: { mapSlot?: React.ReactNode }) {
             {MACRO_REGIONS.map(({ key, flag, label }) => (
               <MacroCard key={key} regionKey={key} flag={flag} label={label} data={macroEconomy?.[key]} />
             ))}
+          </div>
+        </div>
+
+        {/* Peer Intelligence */}
+        <div className="mb-8">
+          <h2 className="text-xl font-bold text-gray-900 mb-4">Peer Intelligence &mdash; sample set</h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            {peerGroup.map((peer: PeerGroupItem, idx: number) => {
+              const stockMovePositive = peer.stock_move?.startsWith('+');
+              const stockMoveNegative = peer.stock_move?.startsWith('-');
+              const hasSecSignal = (peer.sec_red_signals ?? 0) > 0 || (peer.sec_amber_signals ?? 0) > 0;
+
+              // Every company in the sample set is shown the same way: the
+              // board watches a watchlist on behalf of "the company", and
+              // singling one listed peer out as the tracked view read as a
+              // claim about whose supply base this is.
+              return (
+                <Link
+                  key={idx}
+                  href={`/details/${encodeURIComponent(peer.name)}`}
+                  className="bg-white rounded-lg shadow-sm border-2 border-gray-200 p-5 block hover:bg-slate-50 cursor-pointer transition-colors"
+                >
+                  <div className="flex items-center justify-between mb-3">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <h3 className="font-bold text-gray-900">{peer.name}</h3>
+                      </div>
+                      <div className="text-xs text-gray-600 font-mono mt-1">{peer.ticker}</div>
+                    </div>
+                  </div>
+
+                  <div className="mb-3">
+                    <div className="flex items-center gap-2 mb-2 flex-wrap">
+                      <span className={`px-2 py-1 rounded text-xs font-semibold ${
+                        peer.sentiment === 'Positive' ? 'bg-green-100 text-green-800' :
+                        peer.sentiment === 'Negative' ? 'bg-red-100 text-red-800' :
+                        'bg-gray-100 text-gray-800'
+                      }`}>
+                        {peer.sentiment}
+                      </span>
+                      <span className={`font-mono font-semibold text-sm ${
+                        stockMovePositive ? 'text-green-600' :
+                        stockMoveNegative ? 'text-red-600' :
+                        'text-gray-600'
+                      }`}>
+                        {peer.stock_move || 'N/A'}
+                      </span>
+                      {hasSecSignal && (
+                        <span
+                          className="px-1.5 py-0.5 bg-amber-700 text-white rounded text-xs"
+                          title={`SEC 8-K filing signal: ${peer.sec_red_signals ?? 0} distress, ${peer.sec_amber_signals ?? 0} management-change`}
+                        >
+                          📄 SEC
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="pt-3 border-t border-gray-200 space-y-1">
+                    {peer.latest_headline ? (
+                      <p className="text-xs text-gray-700 leading-relaxed">{peer.latest_headline}</p>
+                    ) : (
+                      <p className="text-xs text-gray-400 leading-relaxed">No material news this cycle.</p>
+                    )}
+                    {hasSecSignal && peer.summary && (
+                      <p className="text-xs text-amber-800 leading-relaxed font-medium">{peer.summary}</p>
+                    )}
+                  </div>
+                </Link>
+              );
+            })}
           </div>
         </div>
 
@@ -1003,8 +1118,8 @@ export default function Dashboard({ mapSlot }: { mapSlot?: React.ReactNode }) {
                             )}
                           </div>
                         </div>
-                        <span className={`shrink-0 px-2 py-1 rounded-full text-xs font-bold border ${getExposureColor(supplier.exposure_tier || 'Medium')}`}>
-                          {supplier.exposure_tier || 'Medium'}
+                        <span className={`shrink-0 px-2 py-1 rounded-full text-xs font-bold border ${getExposureColor(supplier.bat_exposure || 'Medium')}`}>
+                          {supplier.bat_exposure || 'Medium'}
                         </span>
                       </div>
                       <div className="flex items-center gap-2 flex-wrap mt-2">
@@ -1057,8 +1172,8 @@ export default function Dashboard({ mapSlot }: { mapSlot?: React.ReactNode }) {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <Link href={`/details/${encodeURIComponent(supplier.name)}`} className="block">
-                        <span className={`px-2 py-1 rounded-full text-xs font-bold border ${getExposureColor(supplier.exposure_tier || 'Medium')}`}>
-                          {supplier.exposure_tier || 'Medium'}
+                        <span className={`px-2 py-1 rounded-full text-xs font-bold border ${getExposureColor(supplier.bat_exposure || 'Medium')}`}>
+                          {supplier.bat_exposure || 'Medium'}
                         </span>
                       </Link>
                     </td>
@@ -1159,10 +1274,10 @@ export default function Dashboard({ mapSlot }: { mapSlot?: React.ReactNode }) {
       <footer className="mt-12 bg-gray-900 text-gray-300 py-8">
         <div className="max-w-[100rem] mx-auto px-6">
           <p className="text-xs text-gray-400 max-w-4xl">
-            A demonstration build: the supplier list is a sample supply chain of a manufacturing company, and
-            its exposure tiers are a sample too. The signals are live, from public sources: US Treasury sanctions
-            and trade screening lists, CISA, CPSC, the ECB, FRED, IMF PortWatch, the German waterways authority
-            (PEGELONLINE), GDACS, GDELT, Google News and Yahoo Finance, refreshed about every six hours.
+            A demonstration build: the supplier and peer lists and their exposure tiers are a sample. The signals are
+            live, from public sources: US Treasury sanctions and trade screening lists, CISA, CPSC, the ECB, FRED,
+            SEC EDGAR, IMF PortWatch, the German waterways authority (PEGELONLINE), GDACS, GDELT, Google News and Yahoo
+            Finance, refreshed about every six hours.
           </p>
         </div>
       </footer>
@@ -1210,9 +1325,9 @@ export default function Dashboard({ mapSlot }: { mapSlot?: React.ReactNode }) {
                 </div>
               )}
               <p className="text-gray-700 leading-relaxed mb-6 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3">
-                <strong>This is a demonstration build.</strong> The supplier list is a sample supply
-                chain of a manufacturing company, and the exposure tiers beside each supplier were
-                assigned for this demo &mdash; they are not any company&apos;s own classification. Every signal
+                <strong>This is a demonstration build.</strong> The supplier and peer lists are an
+                illustrative sample, and the exposure tiers beside each supplier were assigned for
+                this demo &mdash; they are not any company&apos;s own classification. Every signal
                 shown is drawn from public sources, and the mechanics, scoring and analysis are the
                 real thing.
               </p>
@@ -1223,7 +1338,7 @@ export default function Dashboard({ mapSlot }: { mapSlot?: React.ReactNode }) {
                 <p className="text-gray-700 leading-relaxed">
                   The list at the top of the page is everything that moved since your last visit —
                   a supplier&apos;s risk level going up or down, a new signal appearing or clearing,
-                  an economic outlook turning. Your browser
+                  a competitor&apos;s status shifting, an economic outlook turning. Your browser
                   remembers when you were last here, so the list is yours: come back after two days
                   and you see two days&apos; worth.
                 </p>
@@ -1247,8 +1362,8 @@ export default function Dashboard({ mapSlot }: { mapSlot?: React.ReactNode }) {
                   The banner below that list gives you one answer to &quot;do I need to worry today?&quot;
                   🟢 <strong>green</strong> means everything looks normal, 🟡 <strong>amber</strong> means something
                   is worth keeping an eye on, and 🔴 <strong>red</strong> means something needs attention now.
-                  It automatically takes the worst of the sections below it (Global Economy, Suppliers, and
-                  Routes, inputs and hazards) — you don&apos;t need to check each one yourself. When it&apos;s
+                  It automatically takes the worst of the three sections below it (Global Economy, Peers &amp;
+                  Competitors, Suppliers) — you don&apos;t need to check all three yourself. When it&apos;s
                   amber or red, the banner also lists the specific company (or companies) causing it and why —
                   click any of them to jump straight to the details.
                 </p>
@@ -1334,13 +1449,14 @@ export default function Dashboard({ mapSlot }: { mapSlot?: React.ReactNode }) {
                 <h3 className="text-base font-bold text-gray-900 mb-3">Where the Information Comes From</h3>
                 <ul className="list-disc list-inside space-y-2 text-gray-700">
                   <li><strong>Global Economy:</strong> live market prices (S&amp;P 500, EUR/USD, USD/CNY) plus official inflation and policy-rate statistics from the US Federal Reserve&apos;s FRED database, and the ECB&apos;s daily euro reference rate. Where a region has no free feed that still updates — China&apos;s inflation and policy rate — the dashboard says &quot;not connected&quot; rather than showing an old number</li>
+                  <li><strong>Competitors:</strong> live stock prices, news headlines, and official regulatory filings for PMI, Imperial, and Japan Tobacco</li>
                   <li><strong>Cyber Security:</strong> the US government&apos;s public list of security flaws currently being exploited by attackers</li>
                   <li><strong>Sanctions:</strong> the US Treasury&apos;s official watchlist of people and companies barred from doing business — a match here is flagged for a compliance team to double-check by hand, since name-matching software can occasionally get it wrong</li>
                   <li><strong>Product Safety Recalls:</strong> the US Consumer Product Safety Commission&apos;s public recall database, checked for the last 90 days</li>
                   <li><strong>News:</strong> financial news headlines plus a broader news search for wider coverage</li>
                   <li><strong>Geopolitical Risk:</strong> a curated list of conflict zones and sanctioned regions, cross-checked against live news so a country isn&apos;t flagged just because it&apos;s mentioned near an unrelated headline</li>
                   <li><strong>Routes, inputs and hazards:</strong> shipping transits through the main chokepoints (IMF PortWatch), the Rhine water level at Kaub (German waterways authority), oil, gas, pulp and aluminium prices (FRED) and natural-hazard alerts (GDACS)</li>
-                  <li><strong>Suppliers:</strong> every supplier on the sample watchlist is checked against every category above — stock movement, news, cyber, sanctions, recalls, and geopolitical risk</li>
+                  <li><strong>Suppliers:</strong> all 24 suppliers on the sample watchlist are checked against every category above — stock movement, news, cyber, sanctions, recalls, and geopolitical risk</li>
                 </ul>
               </div>
 

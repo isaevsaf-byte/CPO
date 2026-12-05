@@ -14,6 +14,7 @@ const LABELS: Record<string, string> = {
   cpsc: 'Product recalls (CPSC)',
   ofac: 'Sanctions (OFAC)',
   ecb: 'Euro reference rate (ECB)',
+  sec: 'Competitor filings (SEC)',
   gdelt: 'Country news tone (GDELT)',
   claude: 'Written summary (Claude)',
   world_signals: 'Chokepoints, Rhine, hazards, inputs',

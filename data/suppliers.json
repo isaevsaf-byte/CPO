@@ -1,16 +1,17 @@
 {
-  "_comment": "Hand-maintained sample supplier watchlist for a manufacturing company, called \"the company\" throughout. It is a demonstration list, not a client's. Adding, removing or re-tiering a supplier is an edit here \u2014 no Python change needed. exposure_tier is the company's exposure to the supplier: Critical (tier 1) | High (tier 2) | Medium (tier 3). stock_ticker 'N/A' means unlisted; those suppliers are scanned via Google News instead of yfinance. location is the country of the SITE that supplies the company, not the country of the legal headquarters \u2014 a strike, a power cut or a border closure hits the plant, not the registered office. Where the two differ, hq_country records the headquarters so the fact isn't lost (Weener: plant in Weener, Germany, HQ in Ede, Netherlands since 2016). location must match a country in country_risk.json to pick up a standing risk floor. category_keywords feeds news/GDELT relevance ranking only, never the RAG score.",
+  "_comment": "Hand-maintained sample supplier watchlist for a nicotine manufacturer, called \"the company\" throughout. Adding, removing or re-tiering a supplier is an edit here — no Python change needed. bat_exposure (a historical field name: the company's exposure tier): Critical (tier 1) | High (tier 2) | Medium (tier 3). stock_ticker 'N/A' means unlisted; those suppliers are scanned via Google News instead of yfinance. location is the country of the SITE that supplies the company, not the country of the legal headquarters \u2014 a strike, a power cut or a border closure hits the plant, not the registered office. Where the two differ, hq_country records the headquarters so the fact isn't lost (Weener: plant in Weener, Germany, HQ in Ede, Netherlands since 2016; Cerdia: main acetate tow plant in Freiburg, Germany, HQ in Basel, Switzerland; CNT: nicotine produced under contract by Siegfried AG in Switzerland, HQ in Heilbronn, Germany). location must match a country in country_risk.json to pick up a standing risk floor. category_keywords feeds news/GDELT relevance ranking only, never the RAG score.",
   "category_segments": {
-    "Batteries": "Electronics and devices",
-    "EE Component": "Electronics and devices",
-    "EMS": "Electronics and devices",
-    "Mechanical": "Electronics and devices",
-    "Fine Chemicals": "Packaging and materials",
-    "Nonwovens": "Packaging and materials",
-    "Printed Packaging": "Packaging and materials",
-    "Printing Substrates": "Packaging and materials",
-    "Softgel Capsules": "Packaging and materials",
-    "Specialty Chemicals": "Packaging and materials"
+    "Batteries": "Next-generation products",
+    "Capsules": "Combustibles",
+    "EE Component": "Next-generation products",
+    "EMS": "Next-generation products",
+    "Filter Materials": "Combustibles",
+    "Fine Papers": "Combustibles",
+    "Mechanical": "Next-generation products",
+    "Modern/Traditional Oral Fleece": "Next-generation products",
+    "Nicotine": "Combustibles",
+    "Printed Packaging": "Combustibles",
+    "Printing Substrates": "Combustibles"
   },
   "category_keywords": {
     "Printed Packaging": [
@@ -29,41 +30,47 @@
       "paperboard",
       "paper industry"
     ],
-    "Specialty Chemicals": [
-      "specialty chemicals",
-      "speciality chemicals",
+    "Filter Materials": [
       "cellulose",
       "acetate",
-      "engineering plastics",
-      "chemical plant",
-      "chemical plants"
+      "acetate tow",
+      "cigarette filter",
+      "cigarette filters"
     ],
-    "Softgel Capsules": [
-      "softgel",
-      "softgels",
-      "soft capsule",
-      "soft capsules",
-      "gelatin",
-      "gelatine"
+    "Capsules": [
+      "flavour capsule",
+      "flavor capsule",
+      "flavour capsules",
+      "flavor capsules"
     ],
-    "Fine Chemicals": [
-      "fine chemicals",
-      "CDMO",
-      "active ingredient",
-      "active ingredients",
-      "contract manufacturing"
+    "Fine Papers": [
+      "pulp",
+      "paper mill",
+      "paper mills",
+      "papermaker",
+      "papermakers",
+      "specialty paper",
+      "cigarette paper"
     ],
-    "Nonwovens": [
+    "Nicotine": [
+      "nicotine",
+      "tobacco"
+    ],
+    "Modern/Traditional Oral Fleece": [
       "nonwoven",
       "nonwovens",
-      "technical textiles"
+      "nicotine pouch",
+      "nicotine pouches"
     ],
     "EMS": [
       "electronics manufacturing",
       "contract manufacturer",
       "contract manufacturers",
       "contract manufacturing",
-      "consumer electronics"
+      "vape",
+      "vapes",
+      "e-cigarette",
+      "e-cigarettes"
     ],
     "Batteries": [
       "batteries",
@@ -90,33 +97,33 @@
       "contract manufacturing"
     ]
   },
-  "_news_comment": "Optional per-supplier \"news\" block: which headlines are about this supplier rather than a namesake. names identify the supplier on their own; bare names count only alongside one of the context words; exclude phrases name a different entity and reject the headline outright, even when a name also matches; exclude_near words within two words of a bare name do the same (a short name right next to \"ruling\" or \"tariff\" is an agency, not the supplier). Matching is whole-word and case-insensitive, and a hyphen counts as a space. A supplier without the block is matched on its name and screening aliases.",
+  "_news_comment": "Optional per-supplier \"news\" block: which headlines are about this supplier rather than a namesake. names identify the supplier on their own; bare names count only alongside one of the context words; exclude phrases name a different entity and reject the headline outright, even when a name also matches; exclude_near words within two words of a bare name do the same (\"ITC ruling\" is the US International Trade Commission). Matching is whole-word and case-insensitive, and a hyphen counts as a space. A supplier without the block is matched on its name and screening aliases.",
   "suppliers": [
     {
       "name": "AMCOR",
       "category": "Printed Packaging",
-      "exposure_tier": "Critical",
+      "bat_exposure": "Critical",
       "location": "Switzerland",
       "stock_ticker": "AMCR"
     },
     {
       "name": "GPI",
       "category": "Printed Packaging",
-      "exposure_tier": "High",
+      "bat_exposure": "High",
       "location": "USA",
       "stock_ticker": "GPK"
     },
     {
       "name": "Stora Enso",
       "category": "Printing Substrates",
-      "exposure_tier": "Medium",
+      "bat_exposure": "Medium",
       "location": "Finland",
       "stock_ticker": "STERV.HE"
     },
     {
       "name": "IP Sun",
       "category": "Printing Substrates",
-      "exposure_tier": "Medium",
+      "bat_exposure": "Medium",
       "location": "China",
       "stock_ticker": "N/A",
       "news": {
@@ -140,28 +147,59 @@
     {
       "name": "Sappi",
       "category": "Printing Substrates",
-      "exposure_tier": "Medium",
+      "bat_exposure": "Medium",
       "location": "South Africa",
       "stock_ticker": "SAP.JO"
     },
     {
       "name": "Daicel",
-      "category": "Specialty Chemicals",
-      "exposure_tier": "Medium",
+      "category": "Filter Materials",
+      "bat_exposure": "Medium",
       "location": "Japan",
       "stock_ticker": "N/A"
     },
     {
       "name": "Eastman",
-      "category": "Specialty Chemicals",
-      "exposure_tier": "Medium",
+      "category": "Filter Materials",
+      "bat_exposure": "Medium",
       "location": "USA",
       "stock_ticker": "EMN"
     },
     {
+      "name": "Cerdia",
+      "category": "Filter Materials",
+      "bat_exposure": "Medium",
+      "location": "Germany",
+      "hq_country": "Switzerland",
+      "stock_ticker": "N/A"
+    },
+    {
+      "name": "Tae Young Filters",
+      "category": "Filter Materials",
+      "bat_exposure": "Medium",
+      "location": "South Korea",
+      "stock_ticker": "N/A",
+      "news": {
+        "names": [
+          "Tae Young Filters",
+          "Tae Young Filter",
+          "Taeyoung Filters",
+          "Taeyoung Filter"
+        ],
+        "exclude": [
+          "Taeyoung Engineering",
+          "Taeyoung E&C",
+          "Taeyoung Construction",
+          "Taeyoung Group",
+          "Taeyoung Material",
+          "Taeyoung Filtration"
+        ]
+      }
+    },
+    {
       "name": "Fuji",
-      "category": "Softgel Capsules",
-      "exposure_tier": "Medium",
+      "category": "Capsules",
+      "bat_exposure": "Medium",
       "location": "Japan",
       "stock_ticker": "N/A",
       "news": {
@@ -174,9 +212,7 @@
         ],
         "context": [
           "capsule",
-          "capsules",
-          "softgel",
-          "softgels"
+          "capsules"
         ],
         "exclude": [
           "Mount Fuji",
@@ -199,9 +235,123 @@
       }
     },
     {
+      "name": "SWM International",
+      "category": "Fine Papers",
+      "bat_exposure": "Medium",
+      "location": "USA",
+      "hq_country": "Luxembourg",
+      "stock_ticker": "N/A"
+    },
+    {
+      "name": "Delfort",
+      "category": "Fine Papers",
+      "bat_exposure": "Medium",
+      "location": "Austria",
+      "stock_ticker": "N/A"
+    },
+    {
+      "name": "CNT",
+      "category": "Nicotine",
+      "bat_exposure": "Critical",
+      "location": "Switzerland",
+      "hq_country": "Germany",
+      "stock_ticker": "N/A",
+      "url": "https://nicotineusp.com",
+      "news": {
+        "names": [
+          "Contraf-Nicotex-Tobacco",
+          "Contraf Nicotex",
+          "CNT Group"
+        ],
+        "bare": [
+          "CNT"
+        ],
+        "context": [
+          "nicotine",
+          "tobacco",
+          "Heilbronn",
+          "Siegfried"
+        ],
+        "exclude": [
+          "Centurion",
+          "CNT token",
+          "CNT price",
+          "CNT to USD",
+          "crypto",
+          "cryptocurrency",
+          "coin",
+          "carbon nanotube",
+          "carbon nanotubes",
+          "nanotube",
+          "nanotubes",
+          "CNT union",
+          "union CNT",
+          "Confederación Nacional del Trabajo",
+          "Confederacion Nacional del Trabajo",
+          "Confederação Nacional do Transporte",
+          "Confederacao Nacional do Transporte"
+        ]
+      }
+    },
+    {
+      "name": "ITC",
+      "category": "Nicotine",
+      "bat_exposure": "High",
+      "location": "India",
+      "stock_ticker": "ITC.NS",
+      "news": {
+        "names": [
+          "ITC Ltd",
+          "ITC Limited",
+          "ITC's",
+          "ITC share",
+          "ITC shares",
+          "ITC stock",
+          "ITC Q1",
+          "ITC Q2",
+          "ITC Q3",
+          "ITC Q4",
+          "ITC Hotels"
+        ],
+        "bare": [
+          "ITC"
+        ],
+        "context": [
+          "India",
+          "Indian"
+        ],
+        "exclude": [
+          "US ITC",
+          "U.S. ITC",
+          "USITC",
+          "International Trade Commission",
+          "ITC Holdings"
+        ],
+        "exclude_near": [
+          "import",
+          "imports",
+          "imported",
+          "tariff",
+          "tariffs",
+          "patent",
+          "patents",
+          "ruling",
+          "rulings",
+          "rules",
+          "ruled",
+          "probe",
+          "probes",
+          "investigation",
+          "investigations",
+          "exclusion order",
+          "Section 337"
+        ]
+      }
+    },
+    {
       "name": "Porton",
-      "category": "Fine Chemicals",
-      "exposure_tier": "Medium",
+      "category": "Nicotine",
+      "bat_exposure": "Medium",
       "location": "China",
       "stock_ticker": "N/A",
       "news": {
@@ -214,10 +364,9 @@
           "Porton"
         ],
         "context": [
+          "nicotine",
           "Chongqing",
-          "CDMO",
-          "pharma",
-          "pharmaceutical"
+          "CDMO"
         ],
         "exclude": [
           "Porton Down",
@@ -228,15 +377,15 @@
     },
     {
       "name": "Tenowo",
-      "category": "Nonwovens",
-      "exposure_tier": "Medium",
+      "category": "Modern/Traditional Oral Fleece",
+      "bat_exposure": "Medium",
       "location": "Germany",
       "stock_ticker": "N/A"
     },
     {
       "name": "Huizhou BYD Electronic",
       "category": "EMS",
-      "exposure_tier": "Critical",
+      "bat_exposure": "Critical",
       "location": "China",
       "stock_ticker": "N/A",
       "news": {
@@ -248,30 +397,37 @@
       }
     },
     {
+      "name": "Smoore",
+      "category": "EMS",
+      "bat_exposure": "Critical",
+      "location": "China",
+      "stock_ticker": "6969.HK"
+    },
+    {
       "name": "EVE Energy",
       "category": "Batteries",
-      "exposure_tier": "High",
+      "bat_exposure": "High",
       "location": "China",
       "stock_ticker": "300014.SZ"
     },
     {
       "name": "Texas Instruments",
       "category": "EE Component",
-      "exposure_tier": "High",
+      "bat_exposure": "High",
       "location": "USA",
       "stock_ticker": "TXN"
     },
     {
       "name": "Infineon",
       "category": "EE Component",
-      "exposure_tier": "High",
+      "bat_exposure": "High",
       "location": "Germany",
       "stock_ticker": "IFX.DE"
     },
     {
       "name": "Weener",
       "category": "Mechanical",
-      "exposure_tier": "Medium",
+      "bat_exposure": "Medium",
       "location": "Germany",
       "hq_country": "Netherlands",
       "stock_ticker": "N/A",
@@ -299,7 +455,7 @@
     {
       "name": "Rosti",
       "category": "Mechanical",
-      "exposure_tier": "Medium",
+      "bat_exposure": "Medium",
       "location": "Sweden",
       "stock_ticker": "N/A",
       "news": {
@@ -321,15 +477,17 @@
           "packaging",
           "closures",
           "Gislaved",
-          "Malm\u00f6",
-          "Malmo"
+          "Malmö",
+          "Malmo",
+          "snus",
+          "oral tobacco"
         ]
       }
     },
     {
       "name": "Jabil",
       "category": "Mechanical",
-      "exposure_tier": "Medium",
+      "bat_exposure": "Medium",
       "location": "USA",
       "stock_ticker": "JBL"
     }

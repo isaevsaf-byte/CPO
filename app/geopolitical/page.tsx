@@ -207,7 +207,7 @@ export default function GeopoliticalIntelPage() {
             <div>
               <h2 className="text-sm font-bold text-gray-900 dark:text-slate-200 mb-2">What is this?</h2>
               <p className="text-sm text-gray-600 dark:text-slate-400 leading-relaxed">
-                An early-warning sensor for the countries your suppliers are based in. GDELT reads global
+                A smoke detector for the countries your suppliers are based in. GDELT reads global
                 news (thousands of outlets, 65+ languages) and records what happened where: protests,
                 sanctions, coercion, armed clashes. Each card counts the events located in that
                 country over the last day and averages the tone of the coverage they got. It
@@ -279,7 +279,7 @@ export default function GeopoliticalIntelPage() {
                             {countrySuppliers.map((s) => (
                               <span
                                 key={s.slug}
-                                title={`${s.category} · ${s.exposure_tier} exposure tier`}
+                                title={`${s.category} · ${s.bat_exposure} exposure tier`}
                                 className="px-2 py-0.5 rounded text-[11px] bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-slate-300 border border-gray-200 dark:border-slate-700"
                               >
                                 {s.name}

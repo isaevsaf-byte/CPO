@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Supply Chain Intelligence Harvester - macro, suppliers and world signals
+Supply Chain Intelligence Harvester - CPO Three Core Pillars
 Fetches data from official government endpoints and saves to JSON.
 Runs via GitHub Actions every 6 hours.
 """
@@ -143,9 +143,11 @@ class HarvestStats:
         """Determine if errors are critical enough to warrant alerting"""
         # ofac_sdn added: a silently-failing sanctions feed is arguably the
         # single highest-stakes gap this pipeline could have. Matched with
-        # startswith rather than equality: a recorded source name may carry
-        # a per-entity suffix, which an exact match would never catch.
-        critical_sources = ['cisa_kev', 'ecb_fx', 'ofac_sdn']
+        # startswith rather than equality: recorded source names are
+        # suffixed per-entity (e.g. "sec_edgar_Philip Morris Int."), so the
+        # previous exact-match check against bare "sec_edgar" never fired —
+        # SEC EDGAR failures were silently never considered alert-worthy.
+        critical_sources = ['cisa_kev', 'sec_edgar', 'ecb_fx', 'ofac_sdn']
         return (
             len(self.errors) >= 3 or
             any(e['source'].startswith(cs) for e in self.errors for cs in critical_sources)
@@ -227,7 +229,7 @@ class CircuitBreaker:
 #   failed  a request errored, timed out, or was skipped by a circuit breaker
 SOURCE_NAMES = (
     "yfinance_prices", "yfinance_news", "google_news", "fred", "cisa", "cpsc",
-    "ofac", "ecb", "gdelt", "claude",
+    "ofac", "ecb", "sec", "gdelt", "claude",
 )
 
 # The sources each pillar is read from. "success" means every one was ok this
@@ -236,6 +238,7 @@ SOURCE_NAMES = (
 # whether the S&P 500 reading behind the macro pillar is sound.
 PILLAR_SOURCES = {
     "macro": [("yfinance_prices", "markets"), ("fred", None), ("ecb", None)],
+    "peers": [("yfinance_prices", "peers"), ("yfinance_news", "peers"), ("sec", None)],
     "suppliers": [
         ("yfinance_prices", "listed suppliers"), ("yfinance_news", "listed suppliers"),
         ("google_news", None), ("cisa", None), ("cpsc", None), ("ofac", None),
@@ -248,6 +251,7 @@ SOURCE_COUNT_PHRASES = {
     "yfinance_news": "headlines for",
     "google_news": "headlines for",
     "fred": "current readings for",
+    "sec": "8-K feed read for",
 }
 
 
@@ -656,9 +660,9 @@ def _keyword_pattern(keyword: str) -> re.Pattern:
     """Compiled whole-word matcher for one risk keyword.
 
     Substring matching was quietly producing false risk signals on ordinary
-    words: "miss" fired on *emissions* (a routine word in industry coverage),
+    words: "miss" fired on *emissions* (a routine word in tobacco coverage),
     "fine" on *refinery*/*defined*, "down" on *download*/*downtown*, "cut" on
-    *haircut*. Each of those pushed a supplier into a risk
+    *haircut*. Each of those pushed a peer to MEDIUM or a supplier into a risk
     bucket off a headline that said nothing of the sort.
 
     Word boundaries are only applied where they make sense: a trailing \\b is
@@ -1505,7 +1509,7 @@ def fetch_gdelt_intel(countries: list, attempts: dict = None, suppliers_by_count
     fixes. That attempt made things categorically worse: the phase ran
     long enough to hit the workflow's 10-minute job timeout, and GitHub
     cancelled the run — which lost the *entire* harvest for that cycle
-    (macro/suppliers/executive_summary too), not just GDELT.
+    (macro/peers/suppliers/executive_summary too), not just GDELT.
 
     So this is now bounded by two hard safety nets instead of leaning on
     retries: a wall-clock budget for the whole phase (GDELT_TIME_BUDGET_SEC)
@@ -1601,8 +1605,8 @@ SUPPLY_RISK_KEYWORDS = {
 # Trade measures: only when the supplier is the one they are aimed at
 # ----------------------------------------------------------------------------
 # A sanction, embargo or ban says something about a supplier only when the
-# supplier is its target. Once inflections matched, "Jabil says US sanctions
-# on China won't hurt sales" named Jabil next to "sanctions" and read as
+# supplier is its target. Once inflections matched, "Smoore says US sanctions
+# on China won't hurt vape sales" named Smoore next to "sanctions" and read as
 # CRITICAL, which would have turned the board RED. These keywords now count
 # only when the headline aims the measure at the supplier. Otherwise they
 # count for nothing: the measure is aimed elsewhere, the country's standing
@@ -1611,11 +1615,11 @@ SUPPLY_RISK_KEYWORDS = {
 SUPPLY_TARGETED_KEYWORDS = {"sanction", "sanctioned", "embargo", "import ban", "export ban", "trade ban"}
 
 # Words that may sit between a supplier and "sanctioned" or "hit by":
-# "Jabil has been sanctioned", "EVE Energy was hit with sanctions".
+# "Smoore has been sanctioned", "EVE Energy was hit with sanctions".
 _AUX_WORDS = r"(?:is|was|were|has|have|had|been|gets|got|being|now|also|reportedly|formally)"
 
 # Words that end the object of a measure: in "sanctions on China could hit
-# Jabil" the object is China; in "US sanctions hit Jabil's rivals" there is
+# Smoore" the object is China; in "US sanctions hit Smoore's rivals" there is
 # none.
 _OBJECT_ENDS = {
     "on", "against", "hit", "hits", "will", "won't", "would", "could", "can", "may",
@@ -1625,7 +1629,7 @@ _OBJECT_ENDS = {
 }
 
 # Listings count only when aimed at the supplier and need no keyword above:
-# "US adds Jabil to entity list", "Jabil added to UFLPA list".
+# "US adds Smoore to entity list", "Smoore added to UFLPA list".
 _LISTING = r"(?:(?:entity|sanctions?|uflpa|export[\s-]control)\s+lists?|blacklist)"
 _ADDED_TO_LISTING = re.compile(
     rf"\b(?:added|placed|put)\s+(?:on|to)\s+(?:the\s+)?(?:[\w.'-]+\s+){{0,2}}?{_LISTING}\b")
@@ -1671,20 +1675,20 @@ def _mention_before(text: str, position: int, spans: list, joiner: str) -> bool:
 def _measure_aimed_at_supplier(text: str, match, spans: list) -> bool:
     after = text[match.end():]
     on = re.match(r"\s+(?:on|against|targeting)\s+", after)
-    if on:                      # "sanctions on Jabil", "import ban on EVE Energy batteries"
+    if on:                      # "sanctions on Smoore", "import ban on EVE Energy batteries"
         start = match.end() + on.end()
         return _mention_in(spans, start, _object_end(text, start, 8))
     token = match.group(0)
     single_word = " " not in token
-    # "US sanctions Jabil over exports", "Treasury sanctioned contract manufacturer Jabil"
+    # "US sanctions Smoore over vape exports", "Treasury sanctioned vape maker Smoore"
     if single_word and token.endswith(("s", "ed")) \
             and _mention_in(spans, match.end(), _object_end(text, match.end(), 4)):
         return True
-    # "Jabil sanctioned", "Jabil has been sanctioned"
+    # "Smoore sanctioned", "Smoore has been sanctioned"
     if single_word and token.endswith("ed") \
             and _mention_before(text, match.start(), spans, rf"(?:'s)?\s+(?:{_AUX_WORDS}\s+){{0,3}}"):
         return True
-    # "Jabil hit with US sanctions", "EVE Energy was hit by an import ban"
+    # "Smoore hit with US sanctions", "EVE Energy was hit by an import ban"
     return _mention_before(
         text, match.start(), spans,
         rf"(?:'s)?\s+(?:{_AUX_WORDS}\s+){{0,2}}(?:hit|struck|targeted|slapped)\s+(?:by|with)\s+"
@@ -1702,11 +1706,11 @@ def _targeted_measure_hit(text: str, keyword: str, spans: list) -> bool:
 def supplier_listing_hit(text: str, spans: list):
     """"entity list", "blacklist" or "ban" when the headline lists or bans
     the supplier itself, else None."""
-    for match in _ADDED_TO_LISTING.finditer(text):       # "Jabil added to entity list"
+    for match in _ADDED_TO_LISTING.finditer(text):       # "Smoore added to entity list"
         if not _negated_before(text, match.start()) and _mention_before(
                 text, match.start(), spans, rf"(?:'s)?\s+(?:{_AUX_WORDS}\s+){{0,3}}"):
             return "blacklist" if "blacklist" in match.group(0) else "entity list"
-    for match in re.finditer(r"\badd(?:s|ed|ing)?\s+", text):   # "US adds Jabil to entity list"
+    for match in re.finditer(r"\badd(?:s|ed|ing)?\s+", text):   # "US adds Smoore to entity list"
         if _negated_before(text, match.start()):
             continue
         end = _object_end(text, match.end(), 5)
@@ -1718,12 +1722,12 @@ def supplier_listing_hit(text: str, spans: list):
     for match in re.finditer(r"\bblacklist(?:s|ed)\b", text):
         if _negated_before(text, match.start()):
             continue
-        if _mention_in(spans, match.end(), _object_end(text, match.end(), 4)):       # "US blacklists Jabil"
+        if _mention_in(spans, match.end(), _object_end(text, match.end(), 4)):       # "US blacklists Smoore"
             return "blacklist"
-        if match.group(0).endswith("ed") and _mention_before(                        # "Jabil blacklisted"
+        if match.group(0).endswith("ed") and _mention_before(                        # "Smoore blacklisted"
                 text, match.start(), spans, rf"(?:'s)?\s+(?:{_AUX_WORDS}\s+){{0,3}}"):
             return "blacklist"
-    for match in re.finditer(r"\bbans\b", text):                                     # "US bans Jabil products"
+    for match in re.finditer(r"\bbans\b", text):                                     # "US bans Smoore vapes"
         if not _negated_before(text, match.start()) \
                 and _mention_in(spans, match.end(), _object_end(text, match.end(), 4)):
             return "ban"
@@ -1773,7 +1777,7 @@ def most_severe_supply_headline(headlines: list, supplier_name: str = None) -> t
 
 
 # Search results read per unlisted supplier. A short or common name ("Fuji",
-# "Rosti") brings back mostly other entities, which the identity check then
+# "CNT") brings back mostly other entities, which the identity check then
 # drops, so more are read than will ever be kept. One request either way.
 GOOGLE_SUPPLIER_RESULTS = 20
 
@@ -1802,8 +1806,8 @@ def scan_supplier_news_google(supplier_name, country):
     headlines holds only results that are about this supplier (see
     headline_names_supplier), the one carrying the signal first. It used to
     be the raw search result, which is how "Japan to charge unprepared Mount
-    Fuji climbers" and "Secret Bases: Porton Down" were stored and shown as
-    these suppliers' news.
+    Fuji climbers", "Secret Bases: Porton Down" and a CNT crypto-token price
+    page were stored and shown as these suppliers' news.
     """
     query = supplier_news_query(supplier_name)
     results = _recent_headlines(fetch_google_news_rss(query, max_results=GOOGLE_SUPPLIER_RESULTS))
@@ -1839,9 +1843,6 @@ def scan_supplier_news_google(supplier_name, country):
 # than degrading to an empty watchlist, because a harvest that silently
 # reports zero suppliers would read as "nothing to worry about".
 WATCHLIST_FILE = Path(__file__).parent.parent / "data" / "suppliers.json"
-# What a supplier's segment reads as when its category has no entry in
-# category_segments (see _load_watchlist, which warns about it).
-DEFAULT_SEGMENT = "Packaging and materials"
 
 
 def _load_watchlist(path: Path) -> tuple:
@@ -1861,7 +1862,7 @@ def _load_watchlist(path: Path) -> tuple:
             raise ValueError(f"{path}: every supplier needs a name and a category, got {entry!r}")
         if name in profiles:
             raise ValueError(f"{path}: duplicate supplier {name!r}")
-        # An unrecognised category silently takes the default segment
+        # An unrecognised category silently defaults segment to "Combustibles"
         # and contributes no keywords to news/GDELT relevance ranking — a
         # supplier that looks fully configured while being scanned with the
         # wrong vocabulary. Warn rather than raise: the harvest still works,
@@ -1869,7 +1870,7 @@ def _load_watchlist(path: Path) -> tuple:
         if category not in segments:
             logger.warning(
                 f"{path.name}: {name!r} has category {category!r}, which has no "
-                f"category_segments entry — segment defaults to {DEFAULT_SEGMENT}"
+                f"category_segments entry — segment defaults to Combustibles"
             )
         if category not in keywords:
             logger.warning(
@@ -1878,11 +1879,11 @@ def _load_watchlist(path: Path) -> tuple:
             )
         watchlist.append({"name": name, "category": category})
         profiles[name] = {
-            "exposure_tier": entry.get("exposure_tier", "Medium"),
+            "bat_exposure": entry.get("bat_exposure", "Medium"),
             # Segment follows from the category, so it is declared once per
             # category rather than repeated (and eventually contradicted) on
             # every supplier row.
-            "segment": entry.get("segment") or segments.get(category, DEFAULT_SEGMENT),
+            "segment": entry.get("segment") or segments.get(category, "Combustibles"),
             # The country of the site that supplies the company — a strike or a border
             # closure hits the plant, not the registered office. Where the legal
             # headquarters sits elsewhere, hq_country keeps that fact visible
@@ -1897,15 +1898,82 @@ def _load_watchlist(path: Path) -> tuple:
 
 WATCHLIST_DATA, SUPPLIER_PROFILES, CATEGORY_KEYWORDS = _load_watchlist(WATCHLIST_FILE)
 
+# PEERS & COMPETITORS - Pillar 2 (Hardcoded Source of Truth)
+# match_terms gate which fetched headlines may be attributed to a peer.
+# yfinance's ticker.news returns sector-adjacent coverage, not only articles
+# about the ticker, so `news[0]` is frequently about someone else entirely —
+# an Altria story surfaced under Japan Tobacco, and one shared "AIR Global"
+# piece printed as both BAT's and Imperial's latest headline. Whole-word
+# matched (see _mentions_subject), so short/ambiguous forms are deliberately
+# left out: bare "PM" matches a clock time, bare "BAT" matches the animal.
+PEERS_CONFIG = [
+    {
+        "name": "British American Tobacco",
+        "ticker": "BTI",  # Tracking the NYSE ADR for US News visibility
+        "region": "Global/US ADR",
+        "match_terms": ["british american tobacco", "bat plc", "bti"],
+        "default_text": "Primary listing LSE; traded as BTI (NYSE). Monitoring filings."
+    },
+    {
+        "name": "Philip Morris Int.",
+        "ticker": "PM",
+        "region": "US",
+        "match_terms": ["philip morris", "pmi"],
+        "default_text": "US-listed (NYSE). Monitoring SEC filings (8-K)."
+    },
+    {
+        "name": "Imperial Brands",
+        "ticker": "IMB.L",
+        "region": "UK",
+        "match_terms": ["imperial brands", "imperial tobacco"],
+        "default_text": "UK-listed (LSE). Monitoring regulatory news."
+    },
+    {
+        "name": "Japan Tobacco",
+        "ticker": "2914.T",
+        "region": "Japan",
+        "match_terms": ["japan tobacco", "jt group", "jti"],
+        "default_text": "Tokyo listed. Monitoring global press releases."
+    }
+]
+
 # ----------------------------------------------------------------------------
-# Investor content is not news
+# Peer headlines: which one to show, and what it may mean
 # ----------------------------------------------------------------------------
-# Listicles, valuation columns and price predictions name a company and report
-# nothing that happened to it. Yahoo serves them under a ticker next to real
-# coverage, and a column such as "... Faces Lawsuit Pressure, Is The Upside
-# Already Priced In?" carries a risk keyword without any event behind it. They
-# are dropped before a listed supplier's headlines are scored or shown.
-INVESTOR_CLICKBAIT_PATTERNS = [re.compile(p) for p in (
+# Litigation and investigations are routine for a tobacco company. "Philip
+# Morris International (PM) Faces Brazil Lawsuit Pressure, Is The Upside
+# Already Priced In?", a valuation column, read as CRITICAL on "lawsuit" and
+# held the peers pillar RED for days in August. A lawsuit or an investigation
+# is now context on its own, and MEDIUM at most with a word that makes it
+# material: a verdict, damages, a fine, criminal charges, a regulator.
+PEER_CRITICAL_KEYWORDS = [
+    "fraud", "sanctioned", "bankruptcy", "recall", "labor strike", "labour strike",
+    "workers strike", "import ban", "export ban", "trade ban", "seized", "breach", "hacked",
+]
+# Single common words carried no information about a competitor and read as
+# risk anyway: "down" and "drop" fire on every routine "shares down 1%" market
+# wrap (the price move is scored separately), "cut" on a dividend raise that
+# mentions cutting costs, "fine" on "finest", "miss" on "emissions". Each is
+# replaced by the phrase that actually means something for a peer.
+PEER_WARNING_KEYWORDS = [
+    "profit warning", "guidance cut", "cuts guidance", "cuts forecast",
+    "earnings miss", "misses estimates", "missed estimates",
+    "supply shortage", "production delay", "regulatory fine", "fined",
+    "layoff", "layoffs", "job cuts", "restructur", "downgrade",
+    "market share loss", "sales decline", "profit fall", "profits fall",
+]
+PEER_LEGAL_KEYWORDS = ["lawsuit", "investigation", "probe", "litigation", "sued", "sues"]
+PEER_MATERIALITY = re.compile(
+    r"[$€£]\s?\d|\b\d[\d.,]*\s?(?:bn|billion|mn|million)\b"
+    r"|\b(?:billion|million|damages|verdict|jury|penalt(?:y|ies)|fine[ds]?|criminal"
+    r"|indict(?:ed|ment)|charged|charges|raid(?:ed|s)?|subpoena(?:ed|s)?|class[\s-]action"
+    r"|antitrust|cartel|brib(?:e|ery)|corruption|injunction|doj|ftc|fda|sec|regulators?)\b"
+)
+
+# Investor content rather than news: listicles, valuation columns, price
+# predictions. They name the company and report nothing that happened to it,
+# yet all four peer headlines on the board on 28 September were of this kind.
+PEER_CLICKBAIT_PATTERNS = [re.compile(p) for p in (
     r"^\s*(?:\d+|two|three|four|five|six|seven|eight|nine|ten)\s+(?:reasons?|things|ways|stocks?|dividend)\b",
     r"\bare investors (?:undervaluing|overvaluing|overlooking|missing|ignoring)\b",
     r"\b(?:under|over)valued\b",
@@ -1933,7 +2001,38 @@ INVESTOR_CLICKBAIT_PATTERNS = [re.compile(p) for p in (
 
 def is_investor_clickbait(headline: str) -> bool:
     text = headline.lower()
-    return any(pattern.search(text) for pattern in INVESTOR_CLICKBAIT_PATTERNS)
+    return any(pattern.search(text) for pattern in PEER_CLICKBAIT_PATTERNS)
+
+
+def score_peer_headline(headline: str) -> tuple:
+    """(level, keyword) for one peer headline: CRITICAL, MEDIUM or ("LOW", None)."""
+    text = headline.lower()
+    for keyword in PEER_CRITICAL_KEYWORDS:
+        if _keyword_hit(text, keyword):
+            return "CRITICAL", keyword
+    for keyword in PEER_WARNING_KEYWORDS:
+        if _keyword_hit(text, keyword):
+            return "MEDIUM", keyword
+    if PEER_MATERIALITY.search(text):
+        for keyword in PEER_LEGAL_KEYWORDS:
+            if _keyword_hit(text, keyword):
+                return "MEDIUM", keyword
+    return "LOW", None
+
+
+def pick_peer_headline(headlines: list) -> tuple:
+    """(headline, level) for the most material headline that is not investor
+    content, the most recent winning a tie; (None, "LOW") when none is left.
+    None rather than the config's placeholder text, which used to be printed
+    where a headline belongs."""
+    best, best_level = None, "LOW"
+    for headline in headlines:
+        if is_investor_clickbait(headline):
+            continue
+        level, _ = score_peer_headline(headline)
+        if best is None or RISK_PRIORITY[level] > RISK_PRIORITY[best_level]:
+            best, best_level = headline, level
+    return best, best_level
 
 
 def news_titles(news: list, limit: int = 10) -> list:
@@ -1958,8 +2057,13 @@ SUPPLIER_ALIASES = {
     "Infineon": ["INFINEON", "INFINEON TECHNOLOGIES"],
     "Eastman": ["EASTMAN", "EASTMAN CHEMICAL"],
     "Stora Enso": ["STORA ENSO", "STORAENSO"],
+    "Smoore": ["SMOORE", "SMOORE INTERNATIONAL"],
     "EVE Energy": ["EVE ENERGY", "EVE"],
     "Huizhou BYD Electronic": ["BYD", "BYD ELECTRONIC", "HUIZHOU BYD"],
+    # Mativ sold the cigarette-paper business to Evergreen Hill Enterprise in
+    # December 2023; MATIV and the MATV ticker now follow a different company.
+    "SWM International": ["SWM INTERNATIONAL", "SCHWEITZER-MAUDUIT"],
+    "ITC": ["ITC LIMITED", "ITC LTD"],
     "Sappi": ["SAPPI", "SAPPI LIMITED"],
     "GPI": ["GRAPHIC PACKAGING", "GPI", "GRAPHIC PACKAGING INTERNATIONAL"],
     "Daicel": ["DAICEL", "DAICEL CORPORATION"],
@@ -1989,7 +2093,7 @@ def supplier_search_terms(supplier_name: str, min_len: int = 4) -> list:
          up inside completely unrelated words (e.g. "TI" inside
          "authoriza-TI-on" falsely flagged a Langflow CVE as a Texas
          Instruments vulnerability). If dropping short terms would leave
-         nothing (a three-letter name with no longer alias on file), they're kept
+         nothing (e.g. "CNT" has no longer alias on file), they're kept
          rather than leaving that supplier with no screening at all —
          whole-word matching (see supplier_terms_hit) still applies.
       2. AMBIGUOUS_BARE_NAMES are dropped whenever a safer alternative
@@ -2020,17 +2124,17 @@ def supplier_terms_hit(text_upper: str, search_terms: list) -> bool:
 # SUPPLIER NEWS IDENTITY — which headlines are about which supplier
 # The screening terms above decide whether a CISA record or a CPSC recall names
 # a supplier. A headline needs more: several watchlist names are also the names
-# of better-known things. "Fuji" is a mountain and a film maker, "Porton" is a
-# UK defence laboratory, "Rosti" is a potato dish, "Weener" is a German town.
+# of better-known things. "ITC" is the US International Trade Commission as
+# often as it is the Indian company, "Fuji" is a mountain and a film maker,
+# "Porton" is a UK defence laboratory, "CNT" is a crypto token.
 #
 # data/suppliers.json gives such a supplier a "news" block:
-#   names         identify the supplier on their own ("Fuji Capsule", "Porton Pharma")
+#   names         identify the supplier on their own ("ITC Ltd", "Porton Pharma")
 #   bare          ambiguous names that count only alongside a context word
 #   context       the words that make a bare name mean this supplier
 #   exclude       phrases naming a different entity; any one rejects the headline
 #   exclude_near  words within two words of a bare name that mark a different
-#                 entity (a short name next to "ruling" or "tariff" is an
-#                 agency, not the supplier)
+#                 entity ("ITC ruling", "patent fight at the ITC")
 # Exclusions win over names. A supplier without a block is matched on its
 # screening terms, as before.
 # ============================================================================
@@ -2039,7 +2143,7 @@ NEWS_IDENTITY_KEYS = {"names", "bare", "context", "exclude", "exclude_near"}
 
 def _headline_text(headline: str) -> str:
     """Lower-cased headline with typographic apostrophes and runs of
-    whitespace normalised, so "Amcor’s" and "Amcor's" read the same."""
+    whitespace normalised, so "ITC’s" and "ITC's" read the same."""
     text = headline.replace("’", "'").replace("‘", "'")
     return re.sub(r"\s+", " ", text).strip().lower()
 
@@ -2310,7 +2414,7 @@ def match_supplier_sanctions(supplier_name: str, sdn_names: list) -> list:
     severe (and most reputationally costly if wrong) signal this pipeline
     can raise, so it stays conservative — only the supplier's full name is
     checked, and names under 5 characters are skipped as too short/generic
-    to screen reliably (e.g. "GPI" would otherwise match countless
+    to screen reliably (e.g. "ITC", "GPI" would otherwise match countless
     unrelated SDN entries by coincidence).
     """
     if len(supplier_name) < 5:
@@ -2490,7 +2594,266 @@ def fetch_macro_overview(macro_economy: dict = None):
     }
 
 # ============================================================================
-# PILLAR 2: SUPPLIER WATCHLIST
+# PILLAR 2: PEERS & COMPETITORS
+# ============================================================================
+
+def fetch_sec_filings_for_peer(peer_name):
+    """Fetch SEC 8-K filings for a peer company with retry logic"""
+    source_name = f"sec_edgar_{peer_name}"
+    # CIK mapping for tobacco companies (simplified). Keyed by the same
+    # canonical name used in PEERS_CONFIG so this can be called directly
+    # from fetch_peer_group() without a second name-mapping table.
+    cik_map = {
+        "British American Tobacco": None,  # NYSE-listed, but files 20-F/6-K, not 8-K
+        "Philip Morris Int.": "0001413329",  # Philip Morris International
+        "Imperial Brands": None,  # not US listed
+        "Japan Tobacco": None,  # not US listed
+    }
+    # Why a peer has no 8-K feed to scan. British American Tobacco trades on
+    # the NYSE as BTI, and was labelled "not US-listed"; as a foreign private
+    # issuer it files 20-F and 6-K reports, which carry no 8-K item codes.
+    no_8k_reasons = {
+        "British American Tobacco": (
+            "NYSE-listed as BTI, but files 20-F and 6-K reports as a foreign "
+            "private issuer, which carry no 8-K item codes to scan"
+        ),
+        "Imperial Brands": "Not US-listed, so there are no SEC filings to scan",
+        "Japan Tobacco": "Not US-listed, so there are no SEC filings to scan",
+    }
+
+    cik = cik_map.get(peer_name)
+    if not cik:
+        return {
+            "status": "skipped",
+            "reason": no_8k_reasons.get(peer_name, "No SEC 8-K filer on record"),
+            "filings": [],
+            "red_signals": 0,
+            "amber_signals": 0,
+            "last_fetched": utc_now_iso()
+        }
+
+    try:
+        url = f"https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK={cik}&type=8-K&output=atom&count=10"
+        response = fetch_with_retry(url)
+
+        root = ET.fromstring(response.content)
+        namespaces = {'atom': 'http://www.w3.org/2005/Atom'}
+
+        filings = []
+        red_signals = []
+        amber_signals = []
+
+        # Only count signals from filings within the last 30 days
+        thirty_days_ago = datetime.now(timezone.utc) - timedelta(days=30)
+
+        for entry in root.findall('atom:entry', namespaces):
+            title = entry.find('atom:title', namespaces)
+            summary = entry.find('atom:summary', namespaces)
+            published = entry.find('atom:published', namespaces)
+
+            title_text = title.text if title is not None else ""
+            summary_text = summary.text if summary is not None else ""
+            published_text = published.text if published is not None else ""
+
+            filing_data = {
+                "title": title_text,
+                "summary": summary_text[:200] if summary_text else "",
+                "published": published_text
+            }
+            filings.append(filing_data)
+
+            # Extract filing date from summary (format: "Filed: YYYY-MM-DD").
+            # Both parses yield timezone-aware UTC so they can be compared
+            # against thirty_days_ago; EDGAR publishes these in UTC, and a
+            # bare "Filed:" date carries no zone of its own.
+            filing_date = None
+            date_match = re.search(r'Filed:</b>\s*(\d{4}-\d{2}-\d{2})', summary_text)
+            if date_match:
+                try:
+                    filing_date = datetime.strptime(
+                        date_match.group(1), '%Y-%m-%d'
+                    ).replace(tzinfo=timezone.utc)
+                except ValueError:
+                    pass
+            # Fallback: try published field
+            if filing_date is None and published_text:
+                try:
+                    parsed = datetime.fromisoformat(published_text.replace('Z', '+00:00'))
+                    filing_date = (
+                        parsed.replace(tzinfo=timezone.utc)
+                        if parsed.tzinfo is None
+                        else parsed.astimezone(timezone.utc)
+                    )
+                except (ValueError, TypeError):
+                    pass
+
+            # Only count as signal if filed within last 30 days
+            is_recent = filing_date is not None and filing_date >= thirty_days_ago
+
+            # Check for distress signals (only recent filings trigger signals)
+            summary_upper = summary_text.upper()
+            if "ITEM 1.03" in summary_upper or "ITEM 4.02" in summary_upper:
+                if is_recent:
+                    red_signals.append(filing_data)
+                else:
+                    logger.info(f"Ignoring old red signal from {filing_date}: {summary_text[:80]}")
+            elif "ITEM 5.02" in summary_upper:
+                if is_recent:
+                    amber_signals.append(filing_data)
+                else:
+                    logger.info(f"Ignoring old amber signal from {filing_date}: {summary_text[:80]}")
+
+        harvest_stats.record_success(source_name)
+        source_health.count("sec", "US-listed peers", "ok")
+        return {
+            "status": "success",
+            "filings": filings,
+            "red_signals": len(red_signals),
+            "amber_signals": len(amber_signals),
+            "last_fetched": utc_now_iso()
+        }
+    except Exception as e:
+        harvest_stats.record_error(source_name, str(e))
+        source_health.count("sec", "US-listed peers", "failed", f"{peer_name} ({describe_error(e)})")
+        return {
+            "status": "error",
+            "error": str(e),
+            "filings": [],
+            "red_signals": 0,
+            "amber_signals": 0,
+            "last_fetched": utc_now_iso()
+        }
+
+def filing_date(filing: dict):
+    """Date an EDGAR 8-K entry was filed, from its "Filed:" line or else its
+    published timestamp; None when neither parses."""
+    match = re.search(r'Filed:(?:</b>)?\s*(\d{4}-\d{2}-\d{2})', filing.get("summary") or "")
+    try:
+        if match:
+            return datetime.strptime(match.group(1), "%Y-%m-%d").date()
+        published = filing.get("published") or ""
+        if published:
+            return datetime.fromisoformat(published.replace("Z", "+00:00")).date()
+    except ValueError:
+        pass
+    return None
+
+
+def reported_quarter(filed) -> str:
+    """The calendar quarter an earnings release filed on this date reports:
+    the last one to have ended. "Q2 2026" for a filing on 22 July 2026."""
+    quarter = (filed.month - 1) // 3
+    return f"Q4 {filed.year - 1}" if quarter == 0 else f"Q{quarter} {filed.year}"
+
+
+def generate_peer_summary(peer_name, filings_data):
+    """Generate a summary text for a peer, always providing meaningful content"""
+    # Check for critical risks first
+    red_signals = filings_data.get("red_signals", 0)
+    amber_signals = filings_data.get("amber_signals", 0)
+    filings = filings_data.get("filings", [])
+    status = filings_data.get("status", "unknown")
+    
+    # RED RISK: Critical distress signals
+    if red_signals > 0:
+        if "ITEM 1.03" in str(filings).upper():
+            return f"CRITICAL: Bankruptcy filing detected (Item 1.03). Immediate attention required."
+        elif "ITEM 4.02" in str(filings).upper():
+            return f"CRITICAL: Non-reliance on financial statements (Item 4.02). Material accounting issues identified."
+        else:
+            return f"CRITICAL: {red_signals} distress signal(s) detected in recent SEC filings. Review required."
+    
+    # Routine leadership-change filings (Item 5.02). SEC filings don't
+    # distinguish a planned retirement from a scandal-driven exit, so this
+    # is shown as context, not treated as a risk signal (does not affect
+    # the peers RAG score).
+    if amber_signals > 0:
+        return f"Informational: {amber_signals} leadership-change filing(s) noted (director/officer departure, Item 5.02). Not counted as a risk signal."
+    
+    # NEUTRAL: No risks but provide meaningful summary
+    if status == "success" and len(filings) > 0:
+        # Check for routine filings
+        recent_filing = filings[0] if filings else None
+        if recent_filing:
+            filing_summary = recent_filing.get("summary", "")
+            if "ITEM 2.02" in filing_summary.upper():
+                # The quarter comes from the filing date. It was a hardcoded
+                # "Q3", printed for three weeks in August under a Q2 release.
+                filed = filing_date(recent_filing)
+                if filed is None:
+                    return "Neutral: Earnings results reported (8-K Item 2.02). No material risks identified in last 30 days."
+                return (
+                    f"Neutral: {reported_quarter(filed)} results reported (8-K Item 2.02, "
+                    f"filed {filed:%d %b %Y}). No material risks identified in last 30 days."
+                )
+            elif "ITEM 7.01" in filing_summary.upper():
+                return f"Neutral: Regulation FD disclosure filed. Routine operational update."
+            elif "ITEM 1.01" in filing_summary.upper():
+                return f"Neutral: Material definitive agreement entered. Standard business activity."
+            else:
+                return f"Neutral: {len(filings)} recent filing(s) processed. No material risks in last 30 days."
+        else:
+            return f"Neutral: Recent filings reviewed. No material risks identified in last 30 days."
+    
+    elif status == "success" and len(filings) == 0:
+        return f"Neutral: No material filings in last 30 days. Standard operational status."
+    
+    elif status == "skipped":
+        reason = filings_data.get("reason", "No SEC 8-K filer on record")
+        if peer_name == "Our Company":
+            return f"Neutral: Self-reference placeholder. Internal monitoring active."
+        # Said as it is: nothing reads non-US filings, so the summary no
+        # longer claims "monitoring international filings".
+        return f"Neutral: {reason}. Signals come from news and the share price."
+    
+    elif status == "error":
+        error_msg = filings_data.get("error", "Unknown error")
+        return f"Neutral: Data fetch error encountered ({error_msg[:50]}). Monitoring via alternative sources."
+    
+    # Default neutral summary
+    return f"Neutral: Standard monitoring active. No material risks identified in last 30 days."
+
+def fetch_peers_overview(peer_group):
+    """
+    Pillar-2 rollup — Peers & Competitors.
+
+    peer_group (from fetch_peer_group()) is now the single source of truth
+    for peer data: each entry already carries both live stock/news risk
+    AND SEC 8-K filing signals (see fetch_peer_group). This just aggregates
+    it into the pillar-level status/rag_score the dashboard card needs.
+    Previously this ran its own independent fetch loop over a second,
+    differently-named company list (PEERS_LIST) and produced a second,
+    mostly-duplicate `peers` array — same 4 companies, doubled maintenance,
+    double the SEC EDGAR requests per harvest.
+    """
+    total_red_signals = sum(p.get("sec_red_signals", 0) for p in peer_group)
+    total_amber_signals = sum(p.get("sec_amber_signals", 0) for p in peer_group)
+    live_critical = sum(1 for p in peer_group if p.get("risk_level") == "CRITICAL")
+    live_high = sum(1 for p in peer_group if p.get("risk_level") in ("HIGH", "CRITICAL"))
+    live_medium = sum(1 for p in peer_group if p.get("risk_level") == "MEDIUM")
+
+    # total_amber_signals (routine SEC leadership-change filings) deliberately
+    # does NOT drive this rollup — see the sec_amber handling in
+    # fetch_peer_group(). Only genuine distress (red signals) or a real
+    # market/news move (live_high, or 2+ peers moving at once) counts.
+    if total_red_signals > 0 or live_critical > 0:
+        rag_score = "RED"
+    elif live_high >= 1 or live_medium >= 2:
+        rag_score = "AMBER"
+    else:
+        rag_score = "GREEN"
+
+    return {
+        "status": source_health.pillar_status("peers"),
+        "rag_score": rag_score,
+        "total_peers": len(peer_group),
+        "total_red_signals": total_red_signals,
+        "total_amber_signals": total_amber_signals,
+        "last_fetched": utc_now_iso()
+    }
+
+# ============================================================================
+# PILLAR 3: SUPPLIER WATCHLIST
 # ============================================================================
 
 def get_supplier_deep_dive_data(supplier_name, category):
@@ -2515,8 +2878,8 @@ def get_supplier_deep_dive_data(supplier_name, category):
         # watchlist; the harvest itself always iterates WATCHLIST_DATA.
         logger.warning(f"No profile for {supplier_name!r} in {WATCHLIST_FILE.name}")
         return {
-            "exposure_tier": "Medium",
-            "segment": DEFAULT_SEGMENT,
+            "bat_exposure": "Medium",
+            "segment": "Combustibles",
             "location": "Unknown",
             "hq_country": None,
             "stock_ticker": "N/A",
@@ -2616,8 +2979,8 @@ def fetch_listing_news(ticker, symbol: str, names=()) -> tuple:
 def fetch_price_reading(ticker_symbol, source_label: str = None, scope: str = None,
                         news_names=(), news_limit: int = 5) -> dict:
     """
-    Fetch a price reading for any listed instrument (supplier share, index,
-    FX pair) using yfinance.
+    Fetch a price reading for any listed instrument (supplier share, peer
+    share, index, FX pair) using yfinance.
 
     Returns a dict with daily_change_pct, current_price, headlines (up to 5
     raw titles), daily_sigma_pct (the listing's own recent daily
@@ -2632,7 +2995,7 @@ def fetch_price_reading(ticker_symbol, source_label: str = None, scope: str = No
     IFX.DE's Monday -7.72% came back on Wednesday from a lagging copy of the
     series. Both were described, and scored, as that day's move.
 
-    scope says what the listing is on the board ("listed suppliers",
+    scope says what the listing is on the board ("listed suppliers", "peers",
     "markets"), for the source-health tally; None leaves it out of the tally.
     """
     source_label = source_label or f"price_{ticker_symbol}"
@@ -2703,7 +3066,7 @@ def fetch_price_reading(ticker_symbol, source_label: str = None, scope: str = No
             _count_price(scope, "failed", f"{ticker_symbol} (no closes returned)")
         else:
             _count_price(scope, "ok")
-        # News is only read for suppliers; an index's or a currency
+        # News is only read for suppliers and peers; an index's or a currency
         # pair's headlines are never used. A fetch that raised used to be
         # passed over in silence, leaving a news layer that read as quiet.
         if scope and scope != "markets":
@@ -2821,8 +3184,8 @@ def describe_price_move(change_pct, sigma_pct, as_of: str = None, today: str = N
     return f"{change_pct:+.1f}% {when} ({z:.1f}× its normal daily range of ±{sigma_pct:.1f}%)"
 
 
-# The row fields a carried-forward reading is rebuilt from. Supplier rows
-# share one naming; macro rows name the same things after the market.
+# The row fields a carried-forward reading is rebuilt from. Supplier and peer
+# rows share one naming; macro rows name the same things after the market.
 PRICE_ROW_FIELDS = {
     "daily_change_pct": "daily_change_pct",
     "daily_sigma_pct": "daily_sigma_pct",
@@ -2979,7 +3342,7 @@ def process_suppliers(cyber_data, recalls_data=None, sanctions_data=None,
         # cycle that saw it. Google News returns the eight most recent matches
         # for a country query, and that set turns over within hours — so an
         # escalation drops out of view long before the situation behind it
-        # does. Unheld, that produced a supplier going MEDIUM → HIGH → MEDIUM inside
+        # does. Unheld, that produced ITC going MEDIUM → HIGH → MEDIUM inside
         # ten hours, with a matching pair of entries in the change feed and the
         # whole board flipping RED and back. A border flare-up doesn't resolve
         # in ten hours; the headline just scrolled off.
@@ -3065,7 +3428,7 @@ def process_suppliers(cyber_data, recalls_data=None, sanctions_data=None,
         # Get deep dive data (includes stock ticker)
         deep_dive = get_supplier_deep_dive_data(supplier_name, category)
         stock_ticker = deep_dive.get('stock_ticker', 'N/A')
-        exposure_tier = deep_dive.get('exposure_tier', 'Medium')
+        bat_exposure = deep_dive.get('bat_exposure', 'Medium')
 
         # Fetch live stock data for suppliers with tickers
         news_risk = False
@@ -3094,18 +3457,17 @@ def process_suppliers(cyber_data, recalls_data=None, sanctions_data=None,
 
             # Only headlines that actually name this supplier are attributed to
             # it. yfinance's ticker.news returns sector-adjacent coverage, not
-            # only articles about the ticker, so an unrelated "chip export
-            # ban" story under a semiconductor ticker could raise a CRITICAL
-            # supply-risk flag against a supplier the article never mentioned.
-            # Same whole-word matcher used for CISA/recall/sanctions screening.
+            # only articles about the ticker — the peer pillar already filters
+            # this way (see PEERS_CONFIG match_terms), while suppliers did not,
+            # so an unrelated "chip export ban" story under a semiconductor
+            # ticker could raise a CRITICAL supply-risk flag against a supplier
+            # the article never mentioned. Same whole-word matcher used for
+            # CISA/recall/sanctions screening.
             # A supplier with a news identity (see SUPPLIER_NEWS_IDENTITIES) is
-            # matched on it, so a namesake's headline is not read as its news.
-            # Investor content (valuation columns, listicles) names the
-            # supplier and reports nothing that happened to it, so it is
-            # neither scored nor shown (see is_investor_clickbait).
+            # matched on it, so "US ITC patent ruling" is not read as ITC news.
             headlines_list = [
                 h for h in reading["headlines"]
-                if h and headline_names_supplier(h, supplier_name) and not is_investor_clickbait(h)
+                if h and headline_names_supplier(h, supplier_name)
             ]
 
             # Every headline is read and the most severe one wins; the one shown
@@ -3201,7 +3563,7 @@ def process_suppliers(cyber_data, recalls_data=None, sanctions_data=None,
         elif cyber_risk:
             supplier_risk_level = "CRITICAL" if len(matching_vulns) >= 2 else "HIGH"
             last_signal = f"🔒 Cyber vulnerability: {len(matching_vulns)} CISA KEV match(es) - {', '.join([v.get('cveID', 'N/A') for v in matching_vulns[:2]])}"
-            risk_analysis = f"CISA Known Exploited Vulnerability detected. {supplier_name} systems may be at risk. {exposure_tier} exposure tier: security assessment needed."
+            risk_analysis = f"CISA Known Exploited Vulnerability detected. {supplier_name} systems may be at risk. {bat_exposure} exposure tier: security assessment needed."
 
         # Priority 1.5: CPSC safety recall (a real, already-happened event —
         # ranked above news/stock signals but below an active cyber breach)
@@ -3209,7 +3571,7 @@ def process_suppliers(cyber_data, recalls_data=None, sanctions_data=None,
             supplier_risk_level = "CRITICAL" if len(matching_recalls) >= 2 else "HIGH"
             first_recall = matching_recalls[0]
             last_signal = f"⚠️ CPSC recall: {first_recall['product']} ({first_recall['recallNumber']})"
-            risk_analysis = f"CPSC safety recall on file for {supplier_name}: {first_recall['description']}. {exposure_tier} exposure tier: supplier quality review needed."
+            risk_analysis = f"CPSC safety recall on file for {supplier_name}: {first_recall['description']}. {bat_exposure} exposure tier: supplier quality review needed."
 
         # Priority 2: News-based operational risk (yfinance + Google News)
         elif operational_risk and news_items:
@@ -3223,7 +3585,7 @@ def process_suppliers(cyber_data, recalls_data=None, sanctions_data=None,
             else:
                 supplier_risk_level = "MEDIUM"
                 last_signal = f"📋 Monitor: {news_headline[:100]}"
-            risk_analysis = f"{risk_reason}. {supplier_name} ({category}) requires monitoring. Exposure tier: {exposure_tier}."
+            risk_analysis = f"{risk_reason}. {supplier_name} ({category}) requires monitoring. Exposure tier: {bat_exposure}."
 
         # Priority 3-4: pure price triggers, reached only when the news scan
         # above found nothing concerning. A price move alone doesn't confirm
@@ -3250,21 +3612,21 @@ def process_suppliers(cyber_data, recalls_data=None, sanctions_data=None,
                 risk_analysis = (
                     f"{supplier_name} fell {move_text} — far outside its normal trading range. "
                     f"{corroboration_note} A move this size warrants direct follow-up regardless. "
-                    f"Exposure tier: {exposure_tier}."
+                    f"Exposure tier: {bat_exposure}."
                 )
-            elif exposure_tier in ["Critical", "High"]:
+            elif bat_exposure in ["Critical", "High"]:
                 supplier_risk_level = "HIGH"
-                last_signal = f"📉 Unusual drop: {move_text} — {exposure_tier} exposure supplier"
+                last_signal = f"📉 Unusual drop: {move_text} — {bat_exposure} exposure supplier"
                 risk_analysis = (
-                    f"Unusual decline for {exposure_tier.lower()}-exposure supplier {supplier_name}: "
-                    f"{move_text}. {corroboration_note} Exposure tier: {exposure_tier}."
+                    f"Unusual decline for {bat_exposure.lower()}-exposure supplier {supplier_name}: "
+                    f"{move_text}. {corroboration_note} Exposure tier: {bat_exposure}."
                 )
             else:
                 supplier_risk_level = "MEDIUM"
                 last_signal = f"📉 Unusual drop: {move_text} — monitoring"
                 risk_analysis = (
                     f"Unusual decline for {supplier_name}: {move_text}. {corroboration_note} "
-                    f"Exposure tier: {exposure_tier}."
+                    f"Exposure tier: {bat_exposure}."
                 )
 
         # Default: Normal operations
@@ -3280,7 +3642,7 @@ def process_suppliers(cyber_data, recalls_data=None, sanctions_data=None,
                 )
             else:
                 last_signal = "✓ Normal operations. No risk signals."
-            risk_analysis = f"No supply chain risks identified. {supplier_name} ({category}) operating normally. Exposure tier: {exposure_tier}."
+            risk_analysis = f"No supply chain risks identified. {supplier_name} ({category}) operating normally. Exposure tier: {bat_exposure}."
             # A listed supplier whose price never came back used to read
             # "✓ Normal operations. No risk signals." — a layer that could not
             # see anything, reported as one that saw nothing wrong.
@@ -3288,7 +3650,7 @@ def process_suppliers(cyber_data, recalls_data=None, sanctions_data=None,
                 risk_analysis = (
                     f"No share-price reading came back for {stock_ticker} this cycle, so a price "
                     f"move would not show here. The other layers found no supply chain risk for "
-                    f"{supplier_name} ({category}). Exposure tier: {exposure_tier}."
+                    f"{supplier_name} ({category}). Exposure tier: {bat_exposure}."
                 )
 
         # ================================================================
@@ -3337,7 +3699,7 @@ def process_suppliers(cyber_data, recalls_data=None, sanctions_data=None,
             # shouldn't still exclude it from the price-move carve-out logic.
             price_move_only = False
             last_signal = f"🌍 Geopolitical: {geo_reason}"
-            risk_analysis = f"Geopolitical risk in {location}: {geo_reason}. {supplier_name} ({category}) located in affected region. Exposure tier: {exposure_tier}. Previous risk: {pre_geo_level}."
+            risk_analysis = f"Geopolitical risk in {location}: {geo_reason}. {supplier_name} ({category}) located in affected region. Exposure tier: {bat_exposure}. Previous risk: {pre_geo_level}."
             logger.info(f"  ↑ {supplier_name}: {pre_geo_level} → {supplier_risk_level} (geopolitical: {location})")
 
         # A supplier's risk only moves the pillar-level RAG dial when
@@ -3459,7 +3821,7 @@ def process_suppliers(cyber_data, recalls_data=None, sanctions_data=None,
     confirmed_medium = sum(1 for s in confirmed if s["risk_level"] == "MEDIUM")
     high_exposure_hit = any(
         s["risk_level"] in ("CRITICAL", "HIGH")
-        and s.get("exposure_tier") in ("Critical", "High")
+        and s.get("bat_exposure") in ("Critical", "High")
         and not s.get("price_move_only", False)
         for s in actionable
     )
@@ -3709,6 +4071,228 @@ def fetch_macro_economy(previous_economy: dict = None):
     return regions
 
 # ============================================================================
+# PEER GROUP DATA GENERATION (LIVE DATA)
+# ============================================================================
+
+def fetch_peer_group(previous_peers: list = None):
+    """
+    Fetch real peer group intelligence using yfinance.
+    MORE SENSITIVE risk detection - stock movements are a primary signal.
+
+    previous_peers is the last snapshot's peer_group: a price reading from an
+    older session than the one it shows is set aside (see prefer_latest_session).
+    """
+    peer_data = []
+
+    # Headline vocabulary: PEER_CRITICAL_KEYWORDS, PEER_WARNING_KEYWORDS and
+    # the materiality rule for litigation, next to PEERS_CONFIG.
+
+    # Check circuit breaker before making yfinance calls
+    if not yfinance_circuit_breaker.can_execute():
+        logger.warning("yfinance circuit breaker is OPEN - skipping peer group fetch")
+        harvest_stats.record_warning("peer_group", "Circuit breaker open - using fallback data")
+        # Return fallback data
+        for peer_config in PEERS_CONFIG:
+            source_health.count("yfinance_prices", "peers", "failed",
+                                f"{peer_config['ticker']} (skipped, circuit breaker open)")
+            peer_data.append({
+                "name": peer_config["name"],
+                "ticker": peer_config["ticker"],
+                "region": peer_config.get("region", "Unknown"),
+                "sentiment": "N/A",
+                "latest_headline": peer_config.get("default_text", "Data temporarily unavailable."),
+                "stock_move": "N/A",
+                "current_price": None,
+                "daily_change_pct": None,
+                "price_as_of": None,
+                "risk_level": "LOW",
+                "last_signal": peer_config.get("default_text", "Circuit breaker active."),
+                "sec_red_signals": 0,
+                "sec_amber_signals": 0,
+                "summary": peer_config.get("default_text", "Circuit breaker active."),
+            })
+        return peer_data
+
+    for peer_config in PEERS_CONFIG:
+        # Apply rate limiting
+        rate_limiter.wait_if_needed()
+        try:
+            ticker_symbol = peer_config["ticker"]
+
+            # Price, volatility and headlines come from the same helper the
+            # supplier pillar uses, so both pillars judge a move the same way.
+            # ticker.info is no longer fetched here: it is a slow, frequently
+            # failing endpoint and its only use was a fallback price for the
+            # case where no history exists at all. The headlines used to be
+            # fetched a second time here, one more request per peer for the
+            # same list.
+            reading = fetch_price_reading(ticker_symbol, source_label=f"peer_{ticker_symbol}", scope="peers",
+                                          news_names=[peer_config["name"]], news_limit=10)
+            fetched = reading.get("headlines") or []
+            reading = prefer_latest_session(
+                reading,
+                next((p for p in (previous_peers or []) if p.get("name") == peer_config["name"]), None),
+                label=peer_config["name"],
+            )
+            current_price = reading["current_price"]
+            daily_change_pct = reading["daily_change_pct"]
+            daily_sigma_pct = reading["daily_sigma_pct"]
+            price_as_of = reading.get("price_as_of")
+            stock_move = f"{daily_change_pct:+.2f}%" if daily_change_pct is not None else "N/A"
+
+            # Only headlines that actually name this peer survive: an
+            # unrelated article is both a wrong headline to print and —
+            # because the keyword scan below runs over this same list — a
+            # false CRITICAL/WARNING signal for a company it isn't about.
+            match_terms = peer_config.get("match_terms") or [peer_config["name"]]
+            named_headlines = [
+                title for title in fetched
+                if any(_mentions_subject(title.lower(), term) for term in match_terms)
+            ]
+            if fetched and not named_headlines:
+                logger.info(
+                    f"  {peer_config['name']}: {len(fetched)} headline(s) fetched, "
+                    f"none named the company"
+                )
+
+            # The most material named headline that is not investor content,
+            # or None when nothing qualifies (see pick_peer_headline).
+            latest_headline, news_level = pick_peer_headline(named_headlines)
+
+            # ========================================
+            # RISK SCORING - Stock movement is PRIMARY
+            # ========================================
+            risk_level = "LOW"
+            last_signal = ""
+            news_risk_detected = False
+            stock_risk_detected = False
+
+            # STEP 1: the chosen headline sets the news level
+            if news_level != "LOW":
+                risk_level = news_level
+                marker = "🚨" if news_level == "CRITICAL" else "⚠️"
+                last_signal = f"{marker} News Alert: {latest_headline[:120]}"
+                news_risk_detected = True
+
+            # STEP 2: Check stock movement (ALWAYS check, can escalate risk)
+            # Peers are competitors, not suppliers — a peer's stock wobbling
+            # a point or two on an ordinary day isn't procurement-relevant.
+            # Judged against the listing's own volatility, same as suppliers,
+            # so a jumpy small-cap and a defensive large-cap aren't held to
+            # one shared percentage. A reading carried forward over an older
+            # session keeps the severity it was given (prefer_latest_session),
+            # and the move is dated by its own session.
+            peer_severity = reading.get("severity") or classify_price_move(daily_change_pct, daily_sigma_pct)
+            if peer_severity != "quiet":
+                move_text = describe_price_move(daily_change_pct, daily_sigma_pct, price_as_of)
+                if peer_severity == "severe":
+                    if risk_level != "CRITICAL":
+                        risk_level = "CRITICAL"
+                        last_signal = f"🚨 Severe market drop: {move_text}"
+                    else:
+                        last_signal += f" | {move_text}"
+                    stock_risk_detected = True
+                else:
+                    if risk_level == "LOW":
+                        risk_level = "MEDIUM"
+                        last_signal = f"📉 Unusual market drop: {move_text}"
+                    elif risk_level == "MEDIUM" and not news_risk_detected:
+                        last_signal = f"📉 Unusual market drop: {move_text}"
+                    stock_risk_detected = True
+
+            # STEP 3: Default signal if no risk detected
+            if not last_signal:
+                if latest_headline:
+                    # Show headline even if no risk keywords
+                    last_signal = f"📰 {latest_headline[:100]}"
+                elif daily_change_pct is not None:
+                    # Show stock movement
+                    last_signal = f"Stock: {daily_change_pct:+.2f}% | {peer_config.get('default_text', 'Monitoring active.')}"
+                else:
+                    last_signal = peer_config.get("default_text", "Monitoring active.")
+
+            # Determine sentiment based on stock movement
+            sentiment = "Neutral"
+            if daily_change_pct is not None:
+                if daily_change_pct > 1.0:
+                    sentiment = "Positive"
+                elif daily_change_pct < -1.0:
+                    sentiment = "Negative"
+                else:
+                    sentiment = "Neutral"
+
+            # fetch_price_reading has already told the breaker how the request
+            # went. Recording a success here as well wiped its failure count
+            # after every failed reading, so a yfinance outage could never
+            # open it from the peer loop.
+            if current_price is not None:
+                harvest_stats.record_success(f"peer_{peer_config['ticker']}")
+
+            # Fold in SEC 8-K filing signals (was previously a second,
+            # independently-fetched "peers" pillar over a differently-named
+            # copy of this same company list — see fetch_peers_overview).
+            filings_data = fetch_sec_filings_for_peer(peer_config["name"])
+            sec_red = filings_data.get("red_signals", 0)
+            sec_amber = filings_data.get("amber_signals", 0)
+            if sec_red > 0 and RISK_PRIORITY.get(risk_level, 0) < RISK_PRIORITY.get("HIGH", 2):
+                risk_level = "HIGH"
+                last_signal = f"📄 SEC filing: {sec_red} distress signal(s) (Item 1.03/4.02) | {last_signal}"
+            elif sec_amber > 0:
+                # Item 5.02 covers ANY officer/director departure — a planned
+                # retirement files the same item code as a scandal-driven
+                # exit, and the filing itself doesn't say which. Since we
+                # can't tell those apart, this is shown as context only and
+                # no longer escalates risk_level or the peers RAG score
+                # (previously any single filing forced MEDIUM/amber).
+                last_signal = f"{last_signal} (note: {sec_amber} routine leadership-change filing(s) also on record)"
+
+            peer_data.append({
+                "name": peer_config["name"],
+                "ticker": ticker_symbol,
+                "region": peer_config.get("region", "Unknown"),
+                "sentiment": sentiment,
+                "latest_headline": latest_headline,
+                "stock_move": stock_move,
+                "current_price": current_price,
+                "daily_change_pct": round(daily_change_pct, 2) if daily_change_pct is not None else None,
+                "daily_sigma_pct": round(daily_sigma_pct, 2) if daily_sigma_pct else None,
+                "price_as_of": price_as_of,
+                "price_severity": peer_severity if daily_change_pct is not None else None,
+                "risk_level": risk_level,
+                "last_signal": last_signal,
+                "news_risk": news_risk_detected,
+                "stock_risk": stock_risk_detected,
+                "sec_red_signals": sec_red,
+                "sec_amber_signals": sec_amber,
+                "summary": generate_peer_summary(peer_config["name"], filings_data),
+            })
+
+        except Exception as e:
+            yfinance_circuit_breaker.record_failure()
+            harvest_stats.record_error(f"peer_{peer_config['ticker']}", str(e))
+            # Fallback: Use default_text, LOW risk
+            peer_data.append({
+                "name": peer_config["name"],
+                "ticker": peer_config["ticker"],
+                "region": peer_config.get("region", "Unknown"),
+                "sentiment": "N/A",
+                "latest_headline": peer_config.get("default_text", "Data fetch error."),
+                "stock_move": "N/A",
+                "current_price": None,
+                "daily_change_pct": None,
+                "price_as_of": None,
+                "risk_level": "LOW",
+                "last_signal": peer_config.get("default_text", "Data fetch error."),
+                "news_risk": False,
+                "stock_risk": False,
+                "sec_red_signals": 0,
+                "sec_amber_signals": 0,
+                "summary": peer_config.get("default_text", "Data fetch error."),
+            })
+
+    return peer_data
+
+# ============================================================================
 # MAIN AGGREGATION
 # ============================================================================
 
@@ -3717,13 +4301,13 @@ def validate_dashboard_state(data: dict) -> tuple:
     Validate the dashboard state has required fields.
     Returns (is_valid, error_message)
     """
-    required_fields = ['last_updated', 'macro', 'suppliers']
+    required_fields = ['last_updated', 'macro', 'peers', 'suppliers']
     for field in required_fields:
         if field not in data:
             return False, f"Missing required field: {field}"
 
     # Validate pillars have status and rag_score
-    for pillar in ['macro', 'suppliers']:
+    for pillar in ['macro', 'peers', 'suppliers']:
         pillar_data = data.get(pillar, {})
         if 'status' not in pillar_data:
             return False, f"Missing status in {pillar}"
@@ -3868,7 +4452,7 @@ def _reported_price_sessions(previous_log: list, now: datetime) -> set:
 
 
 def compute_changes(previous_state: dict | None, suppliers_data: dict,
-                    macro_economy: dict,
+                    peer_group: list, macro_economy: dict,
                     pillar_rag_scores: dict, overall_rag: dict,
                     now_iso: str) -> list:
     """Diff this harvest against the previous snapshot.
@@ -3901,7 +4485,7 @@ def compute_changes(previous_state: dict | None, suppliers_data: dict,
         """One entry per unexplained fall, and one per session.
 
         Two rules learned from the live feed. Only falls: a supplier's share
-        price rising is not a supply risk, and "GPI +4.3%" in a feed headed
+        price rising is not a supply risk, and "ITC +4.3%" in a feed headed
         "what changed" is noise wearing the clothes of a signal. And once per
         session: a fall belongs to the day the market made it, however many
         harvests go on reading it (see _reported_price_sessions). The entry is
@@ -3920,7 +4504,7 @@ def compute_changes(previous_state: dict | None, suppliers_data: dict,
         when = f" on {session_label(session)}" if session else ""
         add("price_move", "info", name,
             f"{name} {move:+.1f}%{when}{yardstick}, no corroborating signal",
-            f"Exposure tier: {supplier.get('exposure_tier')}. Cause unconfirmed.", href)
+            f"Exposure tier: {supplier.get('bat_exposure')}. Cause unconfirmed.", href)
         # The session this entry covers — what the next harvest dedupes on.
         changes[-1]["price_as_of"] = session
 
@@ -3952,8 +4536,8 @@ def compute_changes(previous_state: dict | None, suppliers_data: dict,
         if not name:
             continue
         # Percent-encoded, matching how the dashboard's own links are built
-        # (encodeURIComponent). A name with a space or brackets otherwise
-        # produced a raw path that only worked by browser leniency.
+        # (encodeURIComponent). "SWM (Mativ)" otherwise produced a raw
+        # "/details/SWM (Mativ)" that only worked by browser leniency.
         href = f"/details/{quote(name, safe='')}"
         before = prev_suppliers.get(name)
 
@@ -4007,13 +4591,26 @@ def compute_changes(previous_state: dict | None, suppliers_data: dict,
             if (
                 isinstance(move, (int, float))
                 and move <= -PRICE_MOVE_REPORT_PCT
-                and supplier.get("exposure_tier") in ("Critical", "High")
+                and supplier.get("bat_exposure") in ("Critical", "High")
             ):
                 report_price_move(supplier, name, href)
 
     for name in prev_suppliers:
         if not any(s.get("name") == name for s in suppliers_data.get("suppliers", [])):
             add("supplier_removed", "info", name, f"{name} removed from the watchlist")
+
+    # --- Peers -----------------------------------------------------------
+    prev_peers = {p.get("name"): p for p in (previous_state.get("peer_group") or []) if p.get("name")}
+    for peer in peer_group or []:
+        name = peer.get("name")
+        before = prev_peers.get(name)
+        if not before:
+            continue
+        old_level, new_level = before.get("risk_level"), peer.get("risk_level")
+        if old_level and new_level and old_level != new_level:
+            direction = "up" if RISK_PRIORITY.get(new_level, 0) > RISK_PRIORITY.get(old_level, 0) else "down"
+            add("peer_risk", direction, name, f"{name}: {old_level} → {new_level}",
+                peer.get("last_signal", ""), f"/details/{quote(name, safe='')}")
 
     # --- Macro trends ----------------------------------------------------
     prev_macro = previous_state.get("macro_economy") or {}
@@ -4052,9 +4649,9 @@ def trim_change_log(entries: list) -> list:
 def rag_drivers(pillar_rag_scores: dict, overall_score: str) -> list:
     """The pillars that produced the overall score; empty when it is GREEN.
 
-    Nothing drives a board with nothing wrong. Listing every pillar on a
+    Nothing drives a board with nothing wrong. Listing all three pillars on a
     GREEN board read, to the brief and to the change feed, as "improvement in
-    suppliers and macro" when only suppliers had moved.
+    suppliers, peers and macro" when only suppliers had moved.
     """
     if overall_score == "GREEN":
         return []
@@ -4203,7 +4800,7 @@ EXECUTIVE_SUMMARY_SYSTEM = (
     "brief to explain what is still standing and worth watching. Note that a "
     "kind of 'price_move' is by design NOT reflected in the RAG color — treat it "
     "as real and worth naming even when everything reads GREEN. "
-    "overall_rag.driven_by names which pillar(s) — macro, suppliers and/or "
+    "overall_rag.driven_by names which pillar(s) — macro, peers, suppliers and/or "
     "world — actually produced the current score. world means routes, inputs and "
     "hazards (shipping chokepoints, the Rhine, energy and raw-material prices, "
     "natural hazards near supplying sites), and its story is in world_signals.drivers; "
@@ -4212,8 +4809,8 @@ EXECUTIVE_SUMMARY_SYSTEM = (
     "that pillar's data specifically, even if another pillar's payload is larger or "
     "more detailed. When driven_by is empty the board is GREEN and no pillar is "
     "driving it. Do not default to writing about suppliers just because that "
-    "section has more entries — if driven_by is ['macro'], the story is in "
-    "macro, not actionable_suppliers. Prioritize: connect signals that "
+    "section has more entries — if driven_by is ['peers'], the story is in "
+    "actionable_peers, not actionable_suppliers. Prioritize: connect signals that "
     "the data shows share a country, sector or time window instead of listing "
     "entities one by one. Call out what's genuinely urgent vs. what can wait. "
     "Every supplier entry has confirmed: true/false. confirmed=false means an "
@@ -4237,7 +4834,7 @@ def _clean_summary_text(value) -> str:
 
 
 def generate_executive_summary(overall_rag: dict, pillar_rag_scores: dict,
-                                 suppliers_data: dict,
+                                 suppliers_data: dict, peer_group: list,
                                  macro_data: dict, changes_this_cycle: list = None,
                                  change_log: list = None,
                                  world_signals: dict | None = None) -> dict | None:
@@ -4281,14 +4878,15 @@ def generate_executive_summary(overall_rag: dict, pillar_rag_scores: dict,
         # rollup uses. A permanent structural geopolitical floor (every
         # China-based supplier is always at least MEDIUM) is real context
         # but isn't new information, and handing it to the model without
-        # this filter drowns out whichever pillar (often macro) is actually
-        # driving the current RAG score.
+        # this filter drowns out whichever pillar (often peers/macro) is
+        # actually driving the current RAG score — see the mislabeled
+        # "peers"-driven AMBER this filter was added to fix.
         suppliers = suppliers_data.get("suppliers", [])
         actionable_suppliers = [
             {
                 "name": s.get("name"),
                 "category": s.get("category"),
-                "exposure_tier": s.get("exposure_tier"),
+                "bat_exposure": s.get("bat_exposure"),
                 "location": s.get("location"),
                 "risk_level": s.get("risk_level"),
                 "last_signal": s.get("last_signal"),
@@ -4305,6 +4903,22 @@ def generate_executive_summary(overall_rag: dict, pillar_rag_scores: dict,
             if s.get("risk_level") != "LOW" and s.get("counts_toward_rag", True)
         ]
 
+        # peer_group (not the peers pillar summary dict, which has no
+        # per-company detail) is what actually explains a peers-driven
+        # RAG score — without risk_level/last_signal here the model has
+        # nothing to reason about when "driven_by" is peers.
+        actionable_peers = [
+            {
+                "name": p.get("name"),
+                "region": p.get("region"),
+                "sentiment": p.get("sentiment"),
+                "risk_level": p.get("risk_level"),
+                "last_signal": p.get("last_signal"),
+            }
+            for p in (peer_group or [])
+            if p.get("risk_level") not in (None, "LOW")
+        ]
+
         # This cycle's changes and the previous week's, deduplicated and each
         # dated with hours_ago (see summary_change_entries), so a repeat can be
         # told from a new event and an old one is not reported as today's.
@@ -4318,6 +4932,7 @@ def generate_executive_summary(overall_rag: dict, pillar_rag_scores: dict,
             "overall_rag": overall_rag,
             "pillar_rag_scores": pillar_rag_scores,
             "actionable_suppliers": actionable_suppliers,
+            "actionable_peers": actionable_peers,
             "macro": {
                 region: {"status": data.get("status"), "summary": data.get("summary")}
                 for region, data in (macro_data.get("regions") or {}).items()
@@ -4496,6 +5111,27 @@ def gdelt_event_relevance(suppliers_by_country: dict) -> dict:
     return callables
 
 
+# Entries written before the board stopped naming the buyer still read
+# "BAT exposure: High" and are carried for three weeks; they are reworded as
+# they are carried, so the front page drops the name on the next harvest.
+_BUYER_WORDING = (
+    (re.compile(r"\bBAT exposure\b"), "Exposure tier"),
+    (re.compile(r"\bexposure to BAT\b"), "exposure tier"),
+    (re.compile(r"\bhigh exposure to BAT\b", re.IGNORECASE), "high exposure tier"),
+)
+
+
+def neutral_buyer_entry(entry: dict) -> dict:
+    cleaned = dict(entry)
+    for field in ("headline", "detail"):
+        text = cleaned.get(field)
+        if isinstance(text, str):
+            for pattern, replacement in _BUYER_WORDING:
+                text = pattern.sub(replacement, text)
+            cleaned[field] = text
+    return cleaned
+
+
 def gdelt_files_health(status: dict, fresh: dict, countries) -> tuple:
     """(status, detail) for the GDELT event-file phase. The reader returns
     nothing when it could read less than three quarters of its window, in
@@ -4546,8 +5182,8 @@ def gdelt_attempts_from_files(status: dict, previous: dict, now_iso: str) -> dic
 
 
 def main():
-    """Main aggregation function: macro, suppliers, world signals."""
-    logger.info("Starting CPO intelligence harvest...")
+    """Main aggregation function - Three Core Pillars"""
+    logger.info("Starting CPO intelligence harvest (Three Core Pillars)...")
 
     # Load previous state — price-move hysteresis, geopolitical escalation
     # memory, the change log, RAG history and the fallback all read from it.
@@ -4575,6 +5211,14 @@ def main():
     macro_economy = fetch_macro_economy((previous_state or {}).get("macro_economy"))
     macro_data = fetch_macro_overview(macro_economy)
 
+    # PILLAR 2: Peers & Competitors — peer_group (live stock/news + SEC
+    # filing signals, all merged in fetch_peer_group) is now the single
+    # source of truth; fetch_peers_overview just rolls it up into the
+    # pillar-level status the dashboard card needs. No separate fetch, no
+    # separate cross-pillar escalation merge required anymore.
+    peer_group = fetch_peer_group((previous_state or {}).get("peer_group"))
+    peers_data = fetch_peers_overview(peer_group)
+
     # Trade-list screening, leak-site claims and Asian exchange filings feed a
     # layer of the supplier assessment (see build_extra_signals), so they run
     # before it. Each fails soft and reports its own sources.
@@ -4589,8 +5233,8 @@ def main():
         _run_layer("screening", lambda: screening_mod.screen_suppliers(watchlist_rows, name_terms), {})
         if screening_mod else {}
     )
-    # Search leak sites under legal and parent names too (IP Sun as
-    # International Paper & Sun Cartonboard), not only the watchlist's short name.
+    # Search leak sites under legal and parent names too (CNT as
+    # Contraf-Nicotex-Tobacco), not only the watchlist's short name.
     leak_terms = (
         _run_layer("screening", lambda: screening_mod.expand_name_terms(name_terms), name_terms)
         if screening_mod else name_terms
@@ -4610,7 +5254,7 @@ def main():
     source_health.record("ransom", *module_health(ransom_result, "RansomLook"))
     extra_signals = build_extra_signals(screening_result, ransom_result, filings_result)
 
-    # PILLAR 2: Supplier Watchlist
+    # PILLAR 3: Supplier Watchlist
     suppliers_data = process_suppliers(
         cyber_data, recalls_data, sanctions_data,
         # Last cycle's supplier rows drive price-move hysteresis, and its
@@ -4692,11 +5336,12 @@ def main():
     # Calculate overall health status
     pillar_statuses = [
         macro_data.get('status'),
+        peers_data.get('status'),
         suppliers_data.get('status')
     ]
     success_count = sum(1 for s in pillar_statuses if s == 'success')
 
-    if success_count == len(pillar_statuses):
+    if success_count == 3:
         overall_status = "healthy"
     elif success_count >= 1:
         overall_status = "partial"
@@ -4704,16 +5349,17 @@ def main():
         overall_status = "degraded"
 
     # ================================================================
-    # OVERALL RAG — single "should I worry today" rollup across the
+    # OVERALL RAG — single "should I worry today" rollup across all three
     # pillars, computed AFTER the cross-pillar escalation merges above so
     # it reflects each pillar's final score. This is distinct from
     # `status`/`overall_status` above, which tracks fetch health (did the
     # data sources respond), not risk severity. Without this, a CPO has to
-    # mentally combine separate cards on every visit.
+    # mentally combine three separate cards on every visit.
     # ================================================================
     RAG_PRIORITY_ORDER = {"GREEN": 0, "AMBER": 1, "RED": 2}
     pillar_rag_scores = {
         "macro": macro_data.get("rag_score", "GREEN"),
+        "peers": peers_data.get("rag_score", "GREEN"),
         "suppliers": suppliers_data.get("rag_score", "GREEN"),
     }
     world_rag = score_world_rag(world_signals)
@@ -4739,6 +5385,7 @@ def main():
     rag_history.append({
         "timestamp": utc_now_iso(),
         "macro": pillar_rag_scores["macro"],
+        "peers": pillar_rag_scores["peers"],
         "suppliers": pillar_rag_scores["suppliers"],
         **({"world": pillar_rag_scores["world"]} if "world" in pillar_rag_scores else {}),
         "overall": worst_rag,
@@ -4754,11 +5401,11 @@ def main():
     # ================================================================
     harvest_timestamp = utc_now_iso()
     new_changes = compute_changes(
-        previous_state, suppliers_data, macro_economy,
+        previous_state, suppliers_data, peer_group, macro_economy,
         pillar_rag_scores, overall_rag, harvest_timestamp,
     )
     change_log = trim_change_log(
-        list((previous_state or {}).get("change_log", [])) + new_changes
+        [neutral_buyer_entry(e) for e in (previous_state or {}).get("change_log", [])] + new_changes
     )
     if new_changes:
         logger.info(f"Change log: {len(new_changes)} change(s) this cycle")
@@ -4778,7 +5425,7 @@ def main():
         )
 
     executive_summary = generate_executive_summary(
-        overall_rag, pillar_rag_scores, suppliers_data, macro_data,
+        overall_rag, pillar_rag_scores, suppliers_data, peer_group, macro_data,
         changes_this_cycle=new_changes, change_log=change_log,
         world_signals=world_signals,
     )
@@ -4789,7 +5436,7 @@ def main():
     else:
         source_health.record("claude", "failed", "no executive summary came back (the harvest log says why)")
 
-    # Build dashboard state: the pillars plus additional intelligence
+    # Build dashboard state with three core pillars + additional intelligence
     dashboard_state = {
         "last_updated": utc_now_iso(),
         "version": "",  # Will be set after hash calculation
@@ -4799,8 +5446,10 @@ def main():
         "rag_history": rag_history,
         "change_log": change_log,
         "macro": macro_data,
+        "peers": peers_data,
         "suppliers": suppliers_data,
         "macro_economy": macro_economy,
+        "peer_group": peer_group,
         "geopolitical_intel": geopolitical_intel,
         "geopolitical_attempts": gdelt_attempts,
         "world_signals": world_signals,
@@ -4814,6 +5463,7 @@ def main():
         "health": {
             "pillars": {
                 "macro": macro_data.get('status', 'unknown'),
+                "peers": peers_data.get('status', 'unknown'),
                 "suppliers": suppliers_data.get('status', 'unknown')
             },
             "errors_count": len(harvest_stats.errors),
@@ -4849,11 +5499,13 @@ def main():
     # Summary output
     logger.info(f"Intelligence harvest complete. Version: {dashboard_state.get('version', 'N/A')}")
     logger.info(f"Overall Status: {overall_status}")
-    logger.info("Pillars:")
+    logger.info("Three Core Pillars:")
     logger.info(f"  1. Macro: {macro_data.get('rag_score', 'UNKNOWN')} ({macro_data.get('status', 'unknown')})")
-    logger.info(f"  2. Suppliers: {suppliers_data.get('rag_score', 'UNKNOWN')} ({suppliers_data.get('status', 'unknown')})")
+    logger.info(f"  2. Peers: {peers_data.get('rag_score', 'UNKNOWN')} ({peers_data.get('status', 'unknown')})")
+    logger.info(f"  3. Suppliers: {suppliers_data.get('rag_score', 'UNKNOWN')} ({suppliers_data.get('status', 'unknown')})")
 
     # Print detailed summaries. A degraded pillar still carries its figures.
+    logger.info(f"  Peers: {peers_data.get('total_peers', 0)} tracked, {peers_data.get('total_red_signals', 0)} red, {peers_data.get('total_amber_signals', 0)} amber signals")
     logger.info(f"  Suppliers: {suppliers_data.get('total_suppliers', 0)} total, {suppliers_data.get('suppliers_at_cyber_risk', 0)} cyber risk, {suppliers_data.get('suppliers_at_news_risk', 0)} news risk")
 
     logger.info("Source health:")

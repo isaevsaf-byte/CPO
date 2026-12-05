@@ -72,14 +72,14 @@ jobs:
           with open('data/intel_snapshot.json') as f:
               data = json.load(f)
 
-          required = ['last_updated', 'macro', 'suppliers']
+          required = ['last_updated', 'macro', 'peers', 'suppliers']
           missing = [f for f in required if f not in data]
           if missing:
               print(f'::error::Missing required fields: {missing}')
               sys.exit(1)
 
           # Check pillar statuses
-          for pillar in ['macro', 'suppliers']:
+          for pillar in ['macro', 'peers', 'suppliers']:
               status = data.get(pillar, {}).get('status', 'unknown')
               rag = data.get(pillar, {}).get('rag_score', 'UNKNOWN')
               print(f'{pillar}: {status} ({rag})')

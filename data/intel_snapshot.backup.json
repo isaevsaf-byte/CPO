@@ -1,6 +1,6 @@
 {
-  "last_updated": "2026-12-13T07:09:31.993862+00:00",
-  "version": "f0196dee2b21",
+  "last_updated": "2026-12-14T02:48:04.595452+00:00",
+  "version": "5aec43ac2cfd",
   "status": "healthy",
   "overall_rag": {
     "score": "RED",
@@ -8,28 +8,20 @@
       "suppliers"
     ],
     "pillar_scores": {
-      "macro": "AMBER",
+      "macro": "GREEN",
       "peers": "GREEN",
       "suppliers": "RED",
       "world": "AMBER"
     }
   },
   "executive_summary": {
-    "headline": "Geopolitical spike in Asia-sourced components has reversed, but macro uncertainty and ransomware threat to GPI now drive RED status.",
-    "next_step": "Contact GPI within 24 hours to confirm whether the takahashi group breach claim affects operations, inventory access or data security; request incident response timeline and shipment status.",
-    "context": "Five suppliers (IP Sun, Porton, Huizhou BYD Electronic, Smoore, EVE Energy) spiked to HIGH on a single-source geopolitical report 151 hours ago, then all downgraded back to MEDIUM 67 hours ago as corroboration did not emerge. Separately, macro outlook has whipsawed twice in the past 50 hours (US and EU both Stable, then Declining/Weakening, then Stable again, with EU now Weakening once more), and three high-exposure suppliers (GPI, Texas Instruments, Eastman) fell 5\u20136% on 10 Dec with no confirm\u2026",
-    "generated_at": "2026-12-13T07:09:31.993813+00:00",
+    "headline": "Supplier risk RED driven by GPI ransomware exposure and unconfirmed price moves across high-exposure components amid volatile macro swings.",
+    "next_step": "Contact GPI immediately to confirm whether the takahashi group breach affects operations, shipments or shared data; simultaneously obtain GPI's statement on the Dec 8 and 10 stock declines.",
+    "context": "GPI (high BAT exposure, printed packaging) is named on a ransomware leak site as of Dec 5; cause of its -4.0% and -5.5% stock moves on Dec 8 and 10 is unconfirmed. Texas Instruments and Eastman also fell 5.2% and 5.9% respectively on Dec 10 with no corroborating signal. Five geopolitical-sensitive suppliers downgraded from HIGH to MEDIUM risk on Dec 10 (IP Sun, Porton, Huizhou BYD Electronic, Smoore, EVE Energy), though EVE Energy itself flagged a geopolitical event 7 days prior. Macro volatili\u2026",
+    "generated_at": "2026-12-14T02:48:04.595411+00:00",
     "model": "claude-haiku-4-5"
   },
   "rag_history": [
-    {
-      "timestamp": "2026-11-08T21:26:54.481474+00:00",
-      "macro": "GREEN",
-      "peers": "RED",
-      "suppliers": "GREEN",
-      "world": "AMBER",
-      "overall": "RED"
-    },
     {
       "timestamp": "2026-11-09T03:21:31.717932+00:00",
       "macro": "GREEN",
@@ -661,6 +653,14 @@
       "suppliers": "RED",
       "world": "AMBER",
       "overall": "RED"
+    },
+    {
+      "timestamp": "2026-12-14T02:47:58.409621+00:00",
+      "macro": "GREEN",
+      "peers": "GREEN",
+      "suppliers": "RED",
+      "world": "AMBER",
+      "overall": "RED"
     }
   ],
   "change_log": [
@@ -1145,14 +1145,30 @@
       "headline": "EU outlook Stable \u2192 Weakening",
       "detail": "",
       "href": "/macro/eu"
+    },
+    {
+      "at": "2026-12-14T02:47:58.409626+00:00",
+      "kind": "pillar_rag",
+      "direction": "down",
+      "entity": "Macro",
+      "headline": "Macro pillar AMBER \u2192 GREEN",
+      "detail": "",
+      "href": null
+    },
+    {
+      "at": "2026-12-14T02:47:58.409626+00:00",
+      "kind": "macro_trend",
+      "direction": "down",
+      "entity": "EU",
+      "headline": "EU outlook Weakening \u2192 Stable",
+      "detail": "",
+      "href": "/macro/eu"
     }
   ],
   "macro": {
     "status": "success",
-    "rag_score": "AMBER",
-    "rag_drivers": [
-      "eu"
-    ],
+    "rag_score": "GREEN",
+    "rag_drivers": [],
     "regions": {
       "us": {
         "status": "placeholder",
@@ -1163,7 +1179,7 @@
           "policy": "Placeholder - Fed policy updates"
         },
         "summary": "US economic indicators not yet integrated (placeholder data)",
-        "last_fetched": "2026-12-13T07:08:01.131723+00:00"
+        "last_fetched": "2026-12-14T02:46:33.746759+00:00"
       },
       "eu": {
         "status": "success",
@@ -1174,7 +1190,7 @@
           "policy": "Placeholder - ECB policy updates"
         },
         "summary": "EU economic indicators - EUR/USD: 1.082",
-        "last_fetched": "2026-12-13T07:08:01.719005+00:00"
+        "last_fetched": "2026-12-14T02:46:34.361264+00:00"
       },
       "china": {
         "status": "placeholder",
@@ -1185,11 +1201,11 @@
           "policy": "Placeholder - PBOC policy updates"
         },
         "summary": "China economic indicators not yet integrated (placeholder data)",
-        "last_fetched": "2026-12-13T07:08:01.719829+00:00"
+        "last_fetched": "2026-12-14T02:46:34.362038+00:00"
       }
     },
     "volatility_pct": null,
-    "last_fetched": "2026-12-13T07:08:01.719862+00:00"
+    "last_fetched": "2026-12-14T02:46:34.362058+00:00"
   },
   "peers": {
     "status": "success",
@@ -1197,7 +1213,7 @@
     "total_peers": 4,
     "total_red_signals": 0,
     "total_amber_signals": 0,
-    "last_fetched": "2026-12-13T07:08:03.267554+00:00"
+    "last_fetched": "2026-12-14T02:46:36.330365+00:00"
   },
   "suppliers": {
     "status": "success",
@@ -1366,9 +1382,9 @@
           "level": "MEDIUM",
           "reason": "US-China trade war, Taiwan risk, export controls on tech",
           "headlines": [
-            "EU set to unveil \u2018kill switch\u2019 in case of trade war with China - Al Jazeera",
             "China\u2019s War on Fake Goods Takes a Twist: Now It Hunts Those Exposing Them - WSJ",
-            "David Sacks Warns Of 'Very High Chance' Of US-China Trade War In 2027 \u2014 'People Are Sleeping' - Benzinga"
+            "EU set to unveil \u2018kill switch\u2019 in case of trade war with China - Al Jazeera",
+            "In a War, China-Russia Cooperation Could Stretch Japan's Defenses - The Maritime Executive"
           ],
           "escalated": true,
           "baseline_only": true
@@ -1567,8 +1583,9 @@
           "level": "MEDIUM",
           "reason": "North Korea proximity, regional military tensions",
           "headlines": [
-            "South Korea's Samsung Electronics Sits on approximately $162 Billion War Chest, Signals Big Deals Beyond AI Infrastructure Into Biotech and Robotics - BigGo Finance",
-            "US, South Korea to Expand Seoul\u2019s Conventional Role in Nuclear Deterrence - The Defense Post"
+            "Tokyo braces for war, Seoul reaches for peace with China - Yahoo",
+            "[Opinion] South Korea Honors Ethiopia's Kagnew Battalion With Wall for 122 War Dead - \ub9e4\uc77c\uacbd\uc81c",
+            "South Korea's Samsung Electronics Sits on approximately $162 Billion War Chest, Signals Big Deals Beyond AI Infrastructure Into Biotech and Robotics - BigGo Finance"
           ],
           "escalated": true,
           "baseline_only": true
@@ -1759,7 +1776,7 @@
           "headlines": [
             "Trump's tariff war fuels Canada\u2019s reset with India - Politico",
             "Inside India newsletter: Modi is turning Trump\u2019s trade war into trade deals for India - CNBC",
-            "Modi arrives in Ottawa as Trump\u2019s trade war draws Canada and India closer - Boston Herald"
+            "Canada and India reach trade deal to eliminate almost all tariffs - The Washington Post"
           ],
           "escalated": true,
           "baseline_only": true
@@ -1804,9 +1821,9 @@
           "level": "MEDIUM",
           "reason": "US-China trade war, Taiwan risk, export controls on tech",
           "headlines": [
-            "EU set to unveil \u2018kill switch\u2019 in case of trade war with China - Al Jazeera",
             "China\u2019s War on Fake Goods Takes a Twist: Now It Hunts Those Exposing Them - WSJ",
-            "David Sacks Warns Of 'Very High Chance' Of US-China Trade War In 2027 \u2014 'People Are Sleeping' - Benzinga"
+            "EU set to unveil \u2018kill switch\u2019 in case of trade war with China - Al Jazeera",
+            "In a War, China-Russia Cooperation Could Stretch Japan's Defenses - The Maritime Executive"
           ],
           "escalated": true,
           "baseline_only": true
@@ -1887,9 +1904,9 @@
           "level": "MEDIUM",
           "reason": "US-China trade war, Taiwan risk, export controls on tech",
           "headlines": [
-            "EU set to unveil \u2018kill switch\u2019 in case of trade war with China - Al Jazeera",
             "China\u2019s War on Fake Goods Takes a Twist: Now It Hunts Those Exposing Them - WSJ",
-            "David Sacks Warns Of 'Very High Chance' Of US-China Trade War In 2027 \u2014 'People Are Sleeping' - Benzinga"
+            "EU set to unveil \u2018kill switch\u2019 in case of trade war with China - Al Jazeera",
+            "In a War, China-Russia Cooperation Could Stretch Japan's Defenses - The Maritime Executive"
           ],
           "escalated": true,
           "baseline_only": true
@@ -1918,10 +1935,10 @@
         "news_risk": false,
         "news_items": [],
         "operational_risk": false,
-        "daily_change_pct": 1.52,
-        "daily_sigma_pct": 2.67,
-        "current_price": 7.34,
-        "price_as_of": "2026-12-11",
+        "daily_change_pct": 4.02,
+        "daily_sigma_pct": 2.73,
+        "current_price": 7.64,
+        "price_as_of": "2026-12-14",
         "price_severity": "quiet",
         "risk_analysis": "Geopolitical risk in China: US-China trade war, Taiwan risk, export controls on tech. Smoore (EMS) located in affected region. Exposure tier: Critical. Previous risk: LOW.",
         "risk_level": "MEDIUM",
@@ -1934,9 +1951,9 @@
           "level": "MEDIUM",
           "reason": "US-China trade war, Taiwan risk, export controls on tech",
           "headlines": [
-            "EU set to unveil \u2018kill switch\u2019 in case of trade war with China - Al Jazeera",
             "China\u2019s War on Fake Goods Takes a Twist: Now It Hunts Those Exposing Them - WSJ",
-            "David Sacks Warns Of 'Very High Chance' Of US-China Trade War In 2027 \u2014 'People Are Sleeping' - Benzinga"
+            "EU set to unveil \u2018kill switch\u2019 in case of trade war with China - Al Jazeera",
+            "In a War, China-Russia Cooperation Could Stretch Japan's Defenses - The Maritime Executive"
           ],
           "escalated": true,
           "baseline_only": true
@@ -1965,10 +1982,10 @@
         "news_risk": false,
         "news_items": [],
         "operational_risk": false,
-        "daily_change_pct": -1.12,
-        "daily_sigma_pct": 3.0,
-        "current_price": 40.5,
-        "price_as_of": "2026-12-11",
+        "daily_change_pct": 2.0,
+        "daily_sigma_pct": 3.01,
+        "current_price": 41.31,
+        "price_as_of": "2026-12-14",
         "price_severity": "quiet",
         "risk_analysis": "Geopolitical risk in China: US-China trade war, Taiwan risk, export controls on tech. EVE Energy (Batteries) located in affected region. Exposure tier: High. Previous risk: LOW.",
         "risk_level": "MEDIUM",
@@ -1981,9 +1998,9 @@
           "level": "MEDIUM",
           "reason": "US-China trade war, Taiwan risk, export controls on tech",
           "headlines": [
-            "EU set to unveil \u2018kill switch\u2019 in case of trade war with China - Al Jazeera",
             "China\u2019s War on Fake Goods Takes a Twist: Now It Hunts Those Exposing Them - WSJ",
-            "David Sacks Warns Of 'Very High Chance' Of US-China Trade War In 2027 \u2014 'People Are Sleeping' - Benzinga"
+            "EU set to unveil \u2018kill switch\u2019 in case of trade war with China - Al Jazeera",
+            "In a War, China-Russia Cooperation Could Stretch Japan's Defenses - The Maritime Executive"
           ],
           "escalated": true,
           "baseline_only": true
@@ -2178,7 +2195,7 @@
       }
     ],
     "geo_escalation_state": {},
-    "last_fetched": "2026-12-13T07:09:22.881095+00:00"
+    "last_fetched": "2026-12-14T02:47:55.932891+00:00"
   },
   "macro_economy": {
     "us": {
@@ -2206,12 +2223,12 @@
       "rate_as_of": "Dec 2026",
       "rate_label": "ECB deposit facility rate",
       "market_label": "EUR/USD",
-      "market_change_pct": -1.19,
+      "market_change_pct": 0.22,
       "market_sigma_pct": 0.33,
-      "market_severity": "notable",
-      "price_as_of": "2026-12-11",
-      "trend": "Weakening",
-      "summary": "EUR/USD -1.19% on Fri 11 Dec, about 3.6\u00d7 its normal daily move, an unusual move for this market. CPI 4.0% YoY (Oct 2026) ECB deposit facility rate 2.50% (Dec 2026).",
+      "market_severity": "quiet",
+      "price_as_of": "2026-12-14",
+      "trend": "Stable",
+      "summary": "EUR/USD +0.22% today, within its normal range (\u00b10.33% a day). CPI 4.0% YoY (Oct 2026) ECB deposit facility rate 2.50% (Dec 2026).",
       "sources": [
         "Yahoo Finance",
         "FRED"
@@ -2224,12 +2241,12 @@
       "rate_as_of": null,
       "rate_label": "PBOC policy rate",
       "market_label": "USD/CNY",
-      "market_change_pct": -0.03,
+      "market_change_pct": 0.06,
       "market_sigma_pct": 0.09,
       "market_severity": "quiet",
-      "price_as_of": "2026-12-13",
+      "price_as_of": "2026-12-14",
       "trend": "Stable",
-      "summary": "USD/CNY -0.03% today, within its normal range (\u00b10.09% a day). No live inflation or policy-rate feed is connected for this region.",
+      "summary": "USD/CNY +0.06% today, within its normal range (\u00b10.09% a day). No live inflation or policy-rate feed is connected for this region.",
       "sources": [
         "Yahoo Finance"
       ]
@@ -2302,11 +2319,11 @@
       "region": "Japan",
       "sentiment": "Neutral",
       "latest_headline": "Japan Tobacco eyes Imperial's US business to replace lost Russian profits",
-      "stock_move": "-0.08%",
-      "current_price": 6085.0,
-      "daily_change_pct": -0.08,
+      "stock_move": "+0.79%",
+      "current_price": 6133.0,
+      "daily_change_pct": 0.79,
       "daily_sigma_pct": 4.12,
-      "price_as_of": "2026-12-11",
+      "price_as_of": "2026-12-14",
       "price_severity": "quiet",
       "risk_level": "LOW",
       "last_signal": "\ud83d\udcf0 Japan Tobacco eyes Imperial's US business to replace lost Russian profits",
@@ -2319,18 +2336,23 @@
   ],
   "geopolitical_intel": {
     "China": {
-      "article_count": 523,
-      "avg_tone": -1.9,
+      "article_count": 507,
+      "avg_tone": -1.8,
       "articles": [
         {
-          "title": "Chinese lithium firms plead with zimbabwe to delay export ban",
-          "url": "https://www.newzimbabwe.com/chinese-lithium-firms-plead-with-zimbabwe-to-delay-export-ban/",
-          "tone": -3.7
+          "title": "Chinese imports europe tariffs",
+          "url": "https://www.oyetimes.com/news/europe/415738-chinese-imports-europe-tariffs",
+          "tone": -4.6
         },
         {
-          "title": "Atlantic lithium takeover vote delayed as lands ministry consent remains outstanding",
-          "url": "https://www.ghanamma.com/2026/12/12/atlantic-lithium-takeover-vote-delayed-as-lands-ministry-consent-remains-outstanding/",
-          "tone": 0.6
+          "title": "How automated chinese factories reshape thailands industrial playbook",
+          "url": "https://www.thailand-business-news.com/business/345369-how-automated-chinese-factories-reshape-thailands-industrial-playbook",
+          "tone": -0.9
+        },
+        {
+          "title": "Donald trump trade deal china total capitulation",
+          "url": "https://www.inquisitr.com/donald-trump-trade-deal-china-total-capitulation/",
+          "tone": -0.8
         },
         {
           "title": "Pakistan seeks africa style zero tariff with china experts skeptical",
@@ -2341,167 +2363,179 @@
       "has_relevant": true,
       "query_mode": "events",
       "window": "1d",
-      "fetched_at": "2026-12-13T07:09:22.886113+00:00",
-      "event_count": 1990,
+      "fetched_at": "2026-12-14T02:47:55.936576+00:00",
+      "event_count": 2162,
       "event_mix": {
-        "protest": 27,
+        "protest": 25,
         "sanctions_embargo": 2,
-        "coerce": 93,
-        "assault": 16,
-        "fight": 84,
+        "coerce": 90,
+        "assault": 40,
+        "fight": 87,
+        "mass_violence": 1
+      },
+      "goldstein_avg": 0.7
+    },
+    "Germany": {
+      "article_count": 179,
+      "avg_tone": 0.1,
+      "articles": [
+        {
+          "title": "Afd revolution germany returns to russian gas with sanctions lifted new energy strategy and tesla opening title=",
+          "url": "https://www.bankingnews.gr/diethni/articles/916778/afd-revolution-germany-returns-to-russian-gas-with-sanctions-lifted-new-energy-strategy-and-tesla-opening%20title=",
+          "tone": 1.2
+        }
+      ],
+      "has_relevant": true,
+      "query_mode": "events",
+      "window": "1d",
+      "fetched_at": "2026-12-14T02:47:55.936576+00:00",
+      "event_count": 624,
+      "event_mix": {
+        "protest": 6,
+        "sanctions_embargo": 2,
+        "coerce": 20,
+        "assault": 6,
+        "fight": 18,
+        "mass_violence": 0
+      },
+      "goldstein_avg": 1.1
+    },
+    "South Korea": {
+      "article_count": 77,
+      "avg_tone": -2.1,
+      "articles": [
+        {
+          "title": "Samsung considers 226 mil investment in korean chipmaker rebellions",
+          "url": "https://www.koreatimes.co.kr/business/tech-science/20261213/samsung-considers-226-mil-investment-in-korean-chipmaker-rebellions",
+          "tone": -4.0
+        }
+      ],
+      "has_relevant": true,
+      "query_mode": "events",
+      "window": "1d",
+      "fetched_at": "2026-12-14T02:47:55.936576+00:00",
+      "event_count": 318,
+      "event_mix": {
+        "protest": 8,
+        "sanctions_embargo": 0,
+        "coerce": 13,
+        "assault": 0,
+        "fight": 10,
         "mass_violence": 0
       },
       "goldstein_avg": 0.6
     },
-    "Germany": {
-      "article_count": 144,
-      "avg_tone": -1.3,
-      "articles": [],
-      "has_relevant": false,
-      "query_mode": "events",
-      "window": "1d",
-      "fetched_at": "2026-12-13T07:09:22.886113+00:00",
-      "event_count": 450,
-      "event_mix": {
-        "protest": 14,
-        "sanctions_embargo": 0,
-        "coerce": 25,
-        "assault": 4,
-        "fight": 19,
-        "mass_violence": 0
-      },
-      "goldstein_avg": 0.5
-    },
-    "South Korea": {
-      "article_count": 54,
-      "avg_tone": -2.5,
-      "articles": [],
-      "has_relevant": false,
-      "query_mode": "events",
-      "window": "1d",
-      "fetched_at": "2026-12-13T07:09:22.886113+00:00",
-      "event_count": 238,
-      "event_mix": {
-        "protest": 5,
-        "sanctions_embargo": 2,
-        "coerce": 11,
-        "assault": 2,
-        "fight": 12,
-        "mass_violence": 0
-      },
-      "goldstein_avg": -0.1
-    },
     "Austria": {
-      "article_count": 24,
-      "avg_tone": 0.6,
+      "article_count": 19,
+      "avg_tone": -0.2,
       "articles": [],
       "has_relevant": false,
       "query_mode": "events",
       "window": "1d",
-      "fetched_at": "2026-12-13T07:09:22.886113+00:00",
-      "event_count": 87,
-      "event_mix": {
-        "protest": 0,
-        "sanctions_embargo": 0,
-        "coerce": 2,
-        "assault": 0,
-        "fight": 2,
-        "mass_violence": 0
-      },
-      "goldstein_avg": 3.3
-    },
-    "Finland": {
-      "article_count": 13,
-      "avg_tone": -3.9,
-      "articles": [],
-      "has_relevant": false,
-      "query_mode": "events",
-      "window": "1d",
-      "fetched_at": "2026-12-13T07:09:22.886113+00:00",
-      "event_count": 41,
+      "fetched_at": "2026-12-14T02:47:55.936576+00:00",
+      "event_count": 78,
       "event_mix": {
         "protest": 1,
         "sanctions_embargo": 0,
-        "coerce": 4,
+        "coerce": 0,
         "assault": 0,
-        "fight": 2,
+        "fight": 0,
         "mass_violence": 0
       },
-      "goldstein_avg": -1.4
+      "goldstein_avg": 1.8
+    },
+    "Finland": {
+      "article_count": 15,
+      "avg_tone": -0.0,
+      "articles": [],
+      "has_relevant": false,
+      "query_mode": "events",
+      "window": "1d",
+      "fetched_at": "2026-12-14T02:47:55.936576+00:00",
+      "event_count": 40,
+      "event_mix": {
+        "protest": 1,
+        "sanctions_embargo": 0,
+        "coerce": 0,
+        "assault": 1,
+        "fight": 3,
+        "mass_violence": 0
+      },
+      "goldstein_avg": -0.0
     },
     "India": {
-      "article_count": 1391,
-      "avg_tone": -1.2,
+      "article_count": 1322,
+      "avg_tone": -0.8,
       "articles": [
-        {
-          "title": "Carney sees predecessor's diplomacy as preachy ex adviser says as canada india trade deal",
-          "url": "http://www.wdtimes.com/news/world/carney-sees-predecessor-s-diplomacy-as-preachy-ex-adviser-says-as-canada-india-trade-deal/article_e958712e-64f2-54da-a527-f96bc68c32ae.html",
-          "tone": -4.9
-        },
         {
           "title": "Navi mumbai 13 detained at rolling loud india including customs officer over suspected intoxication",
           "url": "https://www.freepressjournal.in/mumbai/navi-mumbai-13-detained-at-rolling-loud-india-including-customs-officer-over-suspected-intoxication",
           "tone": -4.7
         },
         {
-          "title": "0c29d carney sees predecessor's diplomacy as preachy ex adviser says as canada india trade deal nears",
-          "url": "https://www.wral.com/news/ap/0c29d-carney-sees-predecessor-s-diplomacy-as-preachy-ex-adviser-says-as-canada-india-trade-deal-nears/",
-          "tone": -4.2
+          "title": "India uk fta scotch whisky duty indian whisky manufacturing",
+          "url": "https://www.livemint.com/industry/india-uk-fta-scotch-whisky-duty-indian-whisky-manufacturing-11797069571474.html",
+          "tone": -3.4
         },
         {
-          "title": "Modi arrives in ottawa as trump's trade war draws canada and india closer",
-          "url": "http://www.idahopress.com/news/world/modi-arrives-in-ottawa-as-trump-s-trade-war-draws-canada-and-india-closer/article_87415a31-3cb1-5795-b85b-2824b5eb0d08.html",
-          "tone": -2.9
+          "title": "Uk says around 1 million litres of scotch whisky released after tariff dispute with india",
+          "url": "https://economictimes.indiatimes.com/industry/cons-products/liquor/uk-says-around-1-million-litres-of-scotch-whisky-released-after-tariff-dispute-with-india/articleshow/136703897.cms",
+          "tone": -1.6
         },
         {
-          "title": "Canada and india conclude trade talks to cut or eliminate tariffs on over 95 of",
-          "url": "https://www.fox21online.com/news/us-world/canada-and-india-conclude-trade-talks-to-cut-or-eliminate-tariffs-on-over-95-of/article_6ece62c7-21c6-5877-9540-9f60bfa51088.html",
-          "tone": -2.3
+          "title": "India releases million litres scotch whisky tariff dispute resolved",
+          "url": "https://www.thenorthernecho.co.uk/news/national/26814165.india-releases-million-litres-scotch-whisky-tariff-dispute-resolved/",
+          "tone": -0.6
+        },
+        {
+          "title": "Fda anda priority review indian pharma us manufacturing generics tariffs drugs",
+          "url": "https://www.livemint.com/news/fda-anda-priority-review-indian-pharma-us-manufacturing-generics-tariffs-drugs-11797145283323.html",
+          "tone": -0.4
         }
       ],
       "has_relevant": true,
       "query_mode": "events",
       "window": "1d",
-      "fetched_at": "2026-12-13T07:09:22.886113+00:00",
-      "event_count": 5009,
+      "fetched_at": "2026-12-14T02:47:55.936576+00:00",
+      "event_count": 4709,
       "event_mix": {
-        "protest": 70,
-        "sanctions_embargo": 0,
-        "coerce": 195,
-        "assault": 81,
-        "fight": 229,
-        "mass_violence": 0
-      },
-      "goldstein_avg": 0.7
-    },
-    "South Africa": {
-      "article_count": 111,
-      "avg_tone": -0.5,
-      "articles": [],
-      "has_relevant": false,
-      "query_mode": "events",
-      "window": "1d",
-      "fetched_at": "2026-12-13T07:09:22.886113+00:00",
-      "event_count": 461,
-      "event_mix": {
-        "protest": 3,
-        "sanctions_embargo": 5,
-        "coerce": 13,
-        "assault": 6,
-        "fight": 21,
+        "protest": 49,
+        "sanctions_embargo": 2,
+        "coerce": 141,
+        "assault": 49,
+        "fight": 209,
         "mass_violence": 0
       },
       "goldstein_avg": 0.8
     },
-    "Sweden": {
-      "article_count": 19,
-      "avg_tone": -0.6,
+    "South Africa": {
+      "article_count": 135,
+      "avg_tone": -2.6,
       "articles": [],
       "has_relevant": false,
       "query_mode": "events",
       "window": "1d",
-      "fetched_at": "2026-12-13T07:09:22.886113+00:00",
-      "event_count": 40,
+      "fetched_at": "2026-12-14T02:47:55.936576+00:00",
+      "event_count": 662,
+      "event_mix": {
+        "protest": 0,
+        "sanctions_embargo": 0,
+        "coerce": 32,
+        "assault": 16,
+        "fight": 18,
+        "mass_violence": 0
+      },
+      "goldstein_avg": 0.6
+    },
+    "Sweden": {
+      "article_count": 21,
+      "avg_tone": 0.4,
+      "articles": [],
+      "has_relevant": false,
+      "query_mode": "events",
+      "window": "1d",
+      "fetched_at": "2026-12-14T02:47:55.936576+00:00",
+      "event_count": 73,
       "event_mix": {
         "protest": 0,
         "sanctions_embargo": 0,
@@ -2510,25 +2544,25 @@
         "fight": 2,
         "mass_violence": 0
       },
-      "goldstein_avg": 2.1
+      "goldstein_avg": 2.2
     },
     "USA": {
-      "article_count": 3779,
-      "avg_tone": -2.1,
+      "article_count": 3641,
+      "avg_tone": -1.7,
       "articles": [
         {
-          "title": "Plaintiffs in stella pfas case ask judge to ok 10m deal with paper mill",
-          "url": "http://www.starjournalnow.com/stories/plaintiffs-in-stella-pfas-case-ask-judge-to-ok-10m-deal-with-paper-mill,367624",
-          "tone": -2.7
+          "title": "Off duty customs and border protection officer fatally shot driver in san francisco police say",
+          "url": "https://www.10news.com/news/off-duty-customs-and-border-protection-officer-fatally-shot-driver-in-san-francisco-police-say",
+          "tone": -7.4
         },
         {
-          "title": "Womans death spurs call to stop using shipping containers to house inmates",
-          "url": "https://www.staradvertiser.com/2026/12/12/hawaii-news/womans-death-spurs-call-to-stop-using-shipping-containers-to-house-inmates/",
-          "tone": -6.0
+          "title": "Tillis lutnick nvidia export control scandal",
+          "url": "https://www.ibtimes.com/tillis-lutnick-nvidia-export-control-scandal-3810831",
+          "tone": -5.4
         },
         {
-          "title": "Carney sees predecessor's diplomacy as preachy ex adviser says as canada india trade deal",
-          "url": "http://www.wdtimes.com/news/world/carney-sees-predecessor-s-diplomacy-as-preachy-ex-adviser-says-as-canada-india-trade-deal/article_e958712e-64f2-54da-a527-f96bc68c32ae.html",
+          "title": "Mother of two fatally shot by off duty customs officer in san francisco road rage incident",
+          "url": "https://www.yahoo.com/news/us/article/mother-of-two-fatally-shot-by-off-duty-customs-officer-in-san-francisco-road-rage-incident-225654565.html",
           "tone": -4.9
         },
         {
@@ -2537,35 +2571,30 @@
           "tone": -4.9
         },
         {
-          "title": "Carney modi eye trade deal as canada shifts from trudeau's preachy diplomacy ex aide",
-          "url": "https://kdhnews.com/news/world/carney-modi-eye-trade-deal-as-canada-shifts-from-trudeau-s-preachy-diplomacy-ex-aide/article_b6afac51-01ec-5fba-9dc7-8af581a079f1.html",
-          "tone": -4.4
+          "title": "Chinese imports europe tariffs",
+          "url": "https://www.oyetimes.com/news/europe/415738-chinese-imports-europe-tariffs",
+          "tone": -4.6
         }
       ],
       "has_relevant": true,
       "query_mode": "events",
       "window": "1d",
-      "fetched_at": "2026-12-13T07:09:22.886113+00:00",
-      "event_count": 16179,
+      "fetched_at": "2026-12-14T02:47:55.936576+00:00",
+      "event_count": 16323,
       "event_mix": {
-        "protest": 103,
-        "sanctions_embargo": 22,
-        "coerce": 815,
-        "assault": 206,
-        "fight": 1149,
-        "mass_violence": 3
+        "protest": 104,
+        "sanctions_embargo": 2,
+        "coerce": 713,
+        "assault": 205,
+        "fight": 1147,
+        "mass_violence": 2
       },
-      "goldstein_avg": 0.4
+      "goldstein_avg": 0.5
     },
     "Japan": {
-      "article_count": 126,
-      "avg_tone": -0.5,
+      "article_count": 160,
+      "avg_tone": -1.0,
       "articles": [
-        {
-          "title": "Assam cm concludes japan tour woos investors for semiconductor and industrial growth",
-          "url": "https://www.sentinelassam.com/breakingnews/assam-cm-concludes-japan-tour-woos-investors-for-semiconductor-and-industrial-growth",
-          "tone": 5.0
-        },
         {
           "title": "Cms japan visit to boost assams semiconductor ambitions bjp",
           "url": "https://www.sentinelassam.com/cities/guwahati-city/cms-japan-visit-to-boost-assams-semiconductor-ambitions-bjp",
@@ -2580,108 +2609,108 @@
       "has_relevant": true,
       "query_mode": "events",
       "window": "1d",
-      "fetched_at": "2026-12-13T07:09:22.886113+00:00",
-      "event_count": 398,
+      "fetched_at": "2026-12-14T02:47:55.936576+00:00",
+      "event_count": 537,
       "event_mix": {
-        "protest": 6,
+        "protest": 5,
         "sanctions_embargo": 0,
         "coerce": 17,
-        "assault": 1,
-        "fight": 22,
+        "assault": 10,
+        "fight": 10,
         "mass_violence": 0
       },
-      "goldstein_avg": 0.8
+      "goldstein_avg": 1.3
     },
     "Switzerland": {
-      "article_count": 37,
-      "avg_tone": -0.8,
+      "article_count": 36,
+      "avg_tone": 2.0,
       "articles": [],
       "has_relevant": false,
       "query_mode": "events",
       "window": "1d",
-      "fetched_at": "2026-12-13T07:09:22.886113+00:00",
-      "event_count": 120,
+      "fetched_at": "2026-12-14T02:47:55.936576+00:00",
+      "event_count": 133,
       "event_mix": {
-        "protest": 1,
+        "protest": 0,
         "sanctions_embargo": 0,
         "coerce": 1,
-        "assault": 1,
+        "assault": 2,
         "fight": 3,
         "mass_violence": 0
       },
-      "goldstein_avg": 1.6
+      "goldstein_avg": 1.9
     }
   },
   "geopolitical_attempts": {
     "Austria": {
-      "last_attempt": "2026-12-13T07:09:24.489295+00:00",
+      "last_attempt": "2026-12-14T02:47:57.366914+00:00",
       "last_status": "ok",
       "consecutive_failures": 0,
-      "last_success": "2026-12-13T07:09:24.489295+00:00"
+      "last_success": "2026-12-14T02:47:57.366914+00:00"
     },
     "China": {
-      "last_attempt": "2026-12-13T07:09:24.489295+00:00",
+      "last_attempt": "2026-12-14T02:47:57.366914+00:00",
       "last_status": "ok",
       "consecutive_failures": 0,
-      "last_success": "2026-12-13T07:09:24.489295+00:00"
+      "last_success": "2026-12-14T02:47:57.366914+00:00"
     },
     "Finland": {
-      "last_attempt": "2026-12-13T07:09:24.489295+00:00",
+      "last_attempt": "2026-12-14T02:47:57.366914+00:00",
       "last_status": "ok",
       "consecutive_failures": 0,
-      "last_success": "2026-12-13T07:09:24.489295+00:00"
+      "last_success": "2026-12-14T02:47:57.366914+00:00"
     },
     "Germany": {
-      "last_attempt": "2026-12-13T07:09:24.489295+00:00",
+      "last_attempt": "2026-12-14T02:47:57.366914+00:00",
       "last_status": "ok",
       "consecutive_failures": 0,
-      "last_success": "2026-12-13T07:09:24.489295+00:00"
+      "last_success": "2026-12-14T02:47:57.366914+00:00"
     },
     "India": {
-      "last_attempt": "2026-12-13T07:09:24.489295+00:00",
+      "last_attempt": "2026-12-14T02:47:57.366914+00:00",
       "last_status": "ok",
-      "last_success": "2026-12-13T07:09:24.489295+00:00",
+      "last_success": "2026-12-14T02:47:57.366914+00:00",
       "consecutive_failures": 0
     },
     "Japan": {
-      "last_attempt": "2026-12-13T07:09:24.489295+00:00",
+      "last_attempt": "2026-12-14T02:47:57.366914+00:00",
       "last_status": "ok",
       "consecutive_failures": 0,
-      "last_success": "2026-12-13T07:09:24.489295+00:00"
+      "last_success": "2026-12-14T02:47:57.366914+00:00"
     },
     "South Africa": {
-      "last_attempt": "2026-12-13T07:09:24.489295+00:00",
+      "last_attempt": "2026-12-14T02:47:57.366914+00:00",
       "last_status": "ok",
-      "last_success": "2026-12-13T07:09:24.489295+00:00",
+      "last_success": "2026-12-14T02:47:57.366914+00:00",
       "consecutive_failures": 0
     },
     "South Korea": {
-      "last_attempt": "2026-12-13T07:09:24.489295+00:00",
+      "last_attempt": "2026-12-14T02:47:57.366914+00:00",
       "last_status": "ok",
       "consecutive_failures": 0,
-      "last_success": "2026-12-13T07:09:24.489295+00:00"
+      "last_success": "2026-12-14T02:47:57.366914+00:00"
     },
     "Sweden": {
-      "last_attempt": "2026-12-13T07:09:24.489295+00:00",
+      "last_attempt": "2026-12-14T02:47:57.366914+00:00",
       "last_status": "ok",
-      "last_success": "2026-12-13T07:09:24.489295+00:00",
+      "last_success": "2026-12-14T02:47:57.366914+00:00",
       "consecutive_failures": 0
     },
     "Switzerland": {
-      "last_attempt": "2026-12-13T07:09:24.489295+00:00",
+      "last_attempt": "2026-12-14T02:47:57.366914+00:00",
       "last_status": "ok",
       "consecutive_failures": 0,
-      "last_success": "2026-12-13T07:09:24.489295+00:00"
+      "last_success": "2026-12-14T02:47:57.366914+00:00"
     },
     "USA": {
-      "last_attempt": "2026-12-13T07:09:24.489295+00:00",
+      "last_attempt": "2026-12-14T02:47:57.366914+00:00",
       "last_status": "ok",
       "consecutive_failures": 0,
-      "last_success": "2026-12-13T07:09:24.489295+00:00"
+      "last_success": "2026-12-14T02:47:57.366914+00:00"
     }
   },
   "world_signals": {
-    "fetched_at": "2026-12-13T07:09:24.520682+00:00",
+    "fetched_at": "2026-12-14T02:47:57.381035+00:00",
     "level": "severe",
     "drivers": [
       "Strait of Hormuz: transits down 95% on a year earlier (week to 6 Dec)",
@@ -3018,13 +3047,13 @@
       {
         "id": "river-rhine-at-kaub",
         "label": "Rhine at Kaub",
-        "value": 197.0,
+        "value": 235.0,
         "unit": "cm",
-        "as_of": "2026-12-13T08:00:00+01:00",
+        "as_of": "2026-12-14T03:45:00+01:00",
         "baseline": 208,
         "change_pct": null,
         "severity": "quiet",
-        "headline": "The Rhine at Kaub reads 197 cm (normal 208 cm, forecast 123-273 cm over the next two days), above the 80 cm mark where low water starts to limit barge loads; it is the route for AMCOR, Cerdia and CNT.",
+        "headline": "The Rhine at Kaub reads 235 cm (normal 208 cm, forecast 194-257 cm over the next two days), above the 80 cm mark where low water starts to limit barge loads; it is the route for AMCOR, Cerdia and CNT.",
         "affected_categories": [
           "Filter Materials",
           "Nicotine",
@@ -3037,20 +3066,20 @@
         ],
         "source": "PEGELONLINE (WSV)",
         "source_url": "https://pegelonline.wsv.de/webservices/zeitreihe/visualisierung?pegeluuid=1d26e504-7f9e-480a-b52c-5932be6549ab",
-        "forecast_low": 123.0,
-        "forecast_high": 273.0,
-        "forecast_until": "2026-12-14T07:00:00+01:00"
+        "forecast_low": 194.0,
+        "forecast_high": 257.0,
+        "forecast_until": "2026-12-15T07:00:00+01:00"
       },
       {
         "id": "river-rhine-at-maxau",
         "label": "Rhine at Maxau",
-        "value": 512.0,
+        "value": 489.0,
         "unit": "cm",
-        "as_of": "2026-12-13T08:00:00+01:00",
+        "as_of": "2026-12-14T03:45:00+01:00",
         "baseline": 496,
         "change_pct": null,
         "severity": "quiet",
-        "headline": "The Rhine at Maxau reads 512 cm (normal 496 cm), above the 375 cm mark where low water starts to limit barge loads; it is the route for AMCOR, Cerdia and CNT.",
+        "headline": "The Rhine at Maxau reads 489 cm (normal 496 cm), above the 375 cm mark where low water starts to limit barge loads; it is the route for AMCOR, Cerdia and CNT.",
         "affected_categories": [
           "Filter Materials",
           "Nicotine",
@@ -3148,7 +3177,7 @@
       },
       "pegelonline": {
         "status": "ok",
-        "detail": "Rhine at Kaub 197 cm at 2026-12-13T08:00:00+01:00, Rhine at Maxau 512 cm at 2026-12-13T08:00:00+01:00"
+        "detail": "Rhine at Kaub 235 cm at 2026-12-14T03:45:00+01:00, Rhine at Maxau 489 cm at 2026-12-14T03:45:00+01:00"
       },
       "gdacs": {
         "status": "ok",
@@ -3161,7 +3190,7 @@
     }
   },
   "screening": {
-    "fetched_at": "2026-12-13T07:08:03.274919+00:00",
+    "fetched_at": "2026-12-14T02:46:36.335890+00:00",
     "hits": {},
     "notices": [
       {
@@ -3362,7 +3391,7 @@
     "sources": {
       "consolidated_screening_list": {
         "status": "ok",
-        "detail": "26,342 entries, 16,735 screened (people, vessels and aircraft skipped) in 0.6s; 0 possible match(es) across 0 supplier(s)"
+        "detail": "26,342 entries, 16,735 screened (people, vessels and aircraft skipped) in 1.9s; 0 possible match(es) across 0 supplier(s)"
       },
       "uflpa_entity_list": {
         "status": "ok",
@@ -3370,16 +3399,16 @@
       },
       "federal_register": {
         "status": "ok",
-        "detail": "6/6 topics read in 0.7s; 12 notice(s) since 2026-11-13 (bis_entity_list: 1, section_301: 6, section_232: 1, fda_ends: 3, adcvd: 1)"
+        "detail": "6/6 topics read in 0.7s; 12 notice(s) since 2026-11-14 (bis_entity_list: 1, section_301: 6, section_232: 1, fda_ends: 3, adcvd: 1)"
       }
     },
     "unscreened": [
       "Fuji"
     ],
-    "duration_seconds": 0.77
+    "duration_seconds": 1.99
   },
   "asia_filings": {
-    "fetched_at": "2026-12-13T07:08:07.135834+00:00",
+    "fetched_at": "2026-12-14T02:46:41.647999+00:00",
     "window_days": 14,
     "filings": {
       "Smoore": [
@@ -3551,10 +3580,10 @@
         "detail": "EVE Energy (300014) orgId 9900008311 (live): 5 filing(s), 2 flagged; Porton (300363) orgId 9900022740 (live): 0 filing(s), 0 flagged"
       }
     },
-    "duration_seconds": 9.03
+    "duration_seconds": 8.93
   },
   "ransom_claims": {
-    "fetched_at": "2026-12-13T07:08:04.052367+00:00",
+    "fetched_at": "2026-12-14T02:46:38.331359+00:00",
     "hits": {
       "GPI": [
         {
@@ -3568,7 +3597,7 @@
     "sources": {
       "ransomlook_recent": {
         "status": "ok",
-        "detail": "100 latest posts back to 2026-12-11T01:15+00:00"
+        "detail": "100 latest posts back to 2026-12-11T16:16+00:00"
       },
       "ransomlook_search": {
         "status": "ok",
@@ -3578,7 +3607,7 @@
     "unscreened": [
       "Fuji"
     ],
-    "duration_seconds": 3.08
+    "duration_seconds": 3.31
   },
   "harvest_stats": {
     "total_errors": 0,
@@ -3586,83 +3615,83 @@
     "total_successes": 12,
     "errors": [],
     "warnings": [],
-    "duration_seconds": 96.034235
+    "duration_seconds": 95.320626
   },
   "source_health": {
     "yfinance_prices": {
       "status": "ok",
       "detail": "prices for 3/3 markets, 4/4 peers, 11/11 listed suppliers",
-      "checked_at": "2026-12-13T07:09:22.880097+00:00"
+      "checked_at": "2026-12-14T02:47:55.932125+00:00"
     },
     "yfinance_news": {
       "status": "ok",
       "detail": "headlines for 4/4 peers, 10/11 listed suppliers",
-      "checked_at": "2026-12-13T07:09:22.880116+00:00"
+      "checked_at": "2026-12-14T02:47:55.932146+00:00"
     },
     "google_news": {
       "status": "ok",
       "detail": "headlines for 10/18 searches",
-      "checked_at": "2026-12-13T07:09:21.883915+00:00"
+      "checked_at": "2026-12-14T02:47:55.236148+00:00"
     },
     "fred": {
       "status": "ok",
       "detail": "current readings for 4/4 series",
-      "checked_at": "2026-12-13T07:08:01.021069+00:00"
+      "checked_at": "2026-12-14T02:46:33.556270+00:00"
     },
     "cisa": {
       "status": "ok",
-      "detail": "12 KEVs added in the last 7 days, all screened (catalog of 1826)",
-      "checked_at": "2026-12-13T07:07:56.076637+00:00"
+      "detail": "11 KEVs added in the last 7 days, all screened (catalog of 1826)",
+      "checked_at": "2026-12-14T02:46:29.612730+00:00"
     },
     "cpsc": {
       "status": "ok",
       "detail": "124 recalls from the last 90 days screened",
-      "checked_at": "2026-12-13T07:07:56.380377+00:00"
+      "checked_at": "2026-12-14T02:46:29.962466+00:00"
     },
     "ofac": {
       "status": "ok",
       "detail": "19635 SDN entries screened",
-      "checked_at": "2026-12-13T07:07:57.681823+00:00"
+      "checked_at": "2026-12-14T02:46:31.555212+00:00"
     },
     "ecb": {
       "status": "ok",
       "detail": "EUR/USD reference rate 1.082",
-      "checked_at": "2026-12-13T07:08:01.718998+00:00"
+      "checked_at": "2026-12-14T02:46:34.361260+00:00"
     },
     "sec": {
       "status": "ok",
       "detail": "8-K feed read for 1/1 US-listed peers",
-      "checked_at": "2026-12-13T07:08:02.586858+00:00"
+      "checked_at": "2026-12-14T02:46:35.466516+00:00"
     },
     "gdelt": {
       "status": "ok",
-      "detail": "events for 11/11 countries over 1d, 94/96 event files",
-      "checked_at": "2026-12-13T07:09:24.489371+00:00"
+      "detail": "events for 11/11 countries over 1d, 96/96 event files",
+      "checked_at": "2026-12-14T02:47:57.366968+00:00"
     },
     "claude": {
       "status": "ok",
       "detail": "executive summary written",
-      "checked_at": "2026-12-13T07:09:31.993858+00:00"
+      "checked_at": "2026-12-14T02:48:04.595449+00:00"
     },
     "asia_filings": {
       "status": "ok",
       "detail": "HKEXnews and CNINFO: 2/2 sources answered",
-      "checked_at": "2026-12-13T07:08:16.168097+00:00"
+      "checked_at": "2026-12-14T02:46:50.582960+00:00"
     },
     "ransom": {
       "status": "ok",
       "detail": "RansomLook: 2/2 sources answered",
-      "checked_at": "2026-12-13T07:08:16.168107+00:00"
+      "checked_at": "2026-12-14T02:46:50.582967+00:00"
     },
     "screening": {
       "status": "ok",
       "detail": "US trade lists and Federal Register: 3/3 sources answered",
-      "checked_at": "2026-12-13T07:08:16.168074+00:00"
+      "checked_at": "2026-12-14T02:46:50.582941+00:00"
     },
     "world_signals": {
       "status": "ok",
       "detail": "chokepoints, Rhine, hazards, input prices: 4/4 sources answered",
-      "checked_at": "2026-12-13T07:09:25.744497+00:00"
+      "checked_at": "2026-12-14T02:47:58.409594+00:00"
     }
   },
   "health": {
